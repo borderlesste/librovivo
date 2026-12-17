@@ -7,7 +7,7 @@ Documentación consultada el 17-12-2026: [conectarse a Postgres](https://supabas
 ## 1. Base de datos
 
 1. En el panel: **Connect → Session pooler** (IPv4, recomendado para un servidor y un trabajador de larga duración). Copia la URI: `postgres://postgres.vtpxvmbpwmzllwqxctzp:[TU-CONTRASEÑA]@aws-…pooler.supabase.com:5432/postgres` y pon tu contraseña de la base (si tiene `@ # / ?`, codifícalos: `@` → `%40`). No uses el *transaction pooler* (6543): está pensado para funciones serverless.
-2. **Certificado SSL:** **Database settings → SSL Configuration → Download certificate**. Guárdalo como `certs/supabase-ca.crt`. Con `DATABASE_SSL_ROOT_CERT=certs/supabase-ca.crt` la conexión se cifra **y** se verifica el servidor. Sin certificado, la app no se conecta a Supabase (no hay modo «cifrar sin verificar»).
+2. **Certificado SSL:** **Database settings → SSL Configuration → Download certificate**. Guárdalo como `certs/prod-ca-2021.crt`. Con `DATABASE_SSL_ROOT_CERT=certs/prod-ca-2021.crt` la conexión se cifra **y** se verifica el servidor. Sin certificado, la app no se conecta a Supabase (no hay modo «cifrar sin verificar»).
 3. `DATABASE_POOL_MAX=5`: web y trabajador abren cada uno su pool; 5 + 5 queda dentro del pooler compartido.
 4. `pnpm db:migrate` crea las tablas en Supabase.
 

@@ -33,7 +33,7 @@ describe("Conexión a Postgres en Supabase", () => {
   });
 
   it("con certificado raíz: SSL verificado y parámetros de la URL que no lo sustituyen", () => {
-    const o = poolOptions(`${POOLER}?sslmode=require&uselibpqcompat=true`, cfg({ DATABASE_SSL_ROOT_CERT: "certs/supabase-ca.crt" }), () => "-----BEGIN CERTIFICATE-----x");
+    const o = poolOptions(`${POOLER}?sslmode=require&uselibpqcompat=true`, cfg({ DATABASE_SSL_ROOT_CERT: "certs/prod-ca-2021.crt" }), () => "-----BEGIN CERTIFICATE-----x");
     expect(o.ssl).toEqual({ ca: "-----BEGIN CERTIFICATE-----x", rejectUnauthorized: true });
     expect(o.connectionString).not.toMatch(/sslmode|uselibpqcompat/);
     expect(o.max).toBe(5);

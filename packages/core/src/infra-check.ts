@@ -15,6 +15,22 @@ import { setMetricSink } from "./metrics";
 import { getStorage } from "./storage";
 
 type Line = { ok: boolean; title: string; detail: string };
+
+/** Pista concreta según el error de conexión (sin repetir la URL ni la contraseña). */
+export function connectionHint(err: any, host: string): string {
+  const code = String(err?.code ?? "");
+  const direct = /^db\.[a-z0-9]+\.supabase\.co$/i.test(host);
+  if (direct && ["ENOTFOUND", "ENETUNREACH", "EHOSTUNREACH", "ETIMEDOUT", "EADDRNOTAVAIL", "ECONNREFUSED"].includes(code)) {
+    return " → La conexión directa de Supabase usa IPv6 y tu red probablemente no lo tiene. Usa la URL de Connect → Session pooler (aws-…pooler.supabase.com:5432, usuario postgres.<ref>).";
+  }
+  if (code === "28P01") return " → Contraseña incorrecta: revísala o restablécela en Database settings (codifica símbolos como @ → %40).";
+  if (code === "ENOTFOUND") return " → No se encuentra el servidor: revisa el host de DATABASE_URL.";
+  if (/SELF_SIGNED|UNABLE_TO_VERIFY|CERT_|ERR_TLS_CERT_ALTNAME/.test(code) || /certificate/i.test(String(err?.message))) {
+    return " → No se pudo verificar el certificado: usa el de Database settings → SSL Configuration en DATABASE_SSL_ROOT_CERT.";
+  }
+  if (code === "XX000" && /tenant|user not found/i.test(String(err?.message))) return " → En el pooler el usuario es postgres.<ref-del-proyecto>, no solo postgres.";
+  return "";
+}
 const lines: Line[] = [];
 const add = (ok: boolean, title: string, detail: string) => {
   lines.push({ ok, title, detail });
@@ -42,7 +58,7 @@ async function main() {
     const ssl = (await db.query<{ ssl: boolean }>("select coalesce((select ssl from pg_stat_ssl where pid = pg_backend_pid()), false) as ssl")).rows[0]?.ssl;
     add(true, "Conexión a Postgres", `${kind} · Postgres ${v.v} · usuario ${v.u.split(".")[0]} · SSL ${cfg.DATABASE_SSL_ROOT_CERT ? "verificado con certificado raíz" : ssl ? "activo" : "no"} · pool máx. ${cfg.DATABASE_POOL_MAX}`);
   } catch (err: any) {
-    add(false, "Conexión a Postgres", `${kind}: ${err?.code ? `${err.code} ` : ""}${err?.message ?? err}`);
+    add(false, "Conexión a Postgres", `${kind}: ${err?.code ? `${err.code} ` : ""}${err?.message ?? err}${connectionHint(err, host)}`);
   }
 
   if (db) {

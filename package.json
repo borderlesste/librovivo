@@ -8,8 +8,8 @@
     "node": ">=22.9"
   },
   "scripts": {
-    "db:migrate": "pnpm --filter @libro-vivo/core exec tsx src/db/migrate.ts",
-    "samples:build": "pnpm --filter @libro-vivo/core exec tsx ../../samples/build-samples.ts",
+    "db:migrate": "pnpm --filter @libro-vivo/core run db:migrate",
+    "samples:build": "pnpm --filter @libro-vivo/core run samples:build",
     "dev": "pnpm --filter @libro-vivo/web dev",
     "worker": "pnpm --filter @libro-vivo/worker start",
     "build": "pnpm --filter @libro-vivo/web build",
@@ -17,8 +17,8 @@
     "test": "pnpm --filter @libro-vivo/core test",
     "typecheck": "pnpm -r typecheck",
     "e2e": "python tests/e2e/recorrido.py",
-    "freeai:modelos": "pnpm --filter @libro-vivo/core exec tsx src/ai/freeai-cli.ts modelos",
-    "freeai:validar": "pnpm --filter @libro-vivo/core exec tsx src/ai/freeai-cli.ts validar",
-    "infra:verificar": "pnpm --filter @libro-vivo/core exec tsx src/infra-check.ts"
+    "freeai:modelos": "pnpm --filter @libro-vivo/core run freeai:modelos",
+    "freeai:validar": "pnpm --filter @libro-vivo/core run freeai:validar",
+    "infra:verificar": "pnpm --filter @libro-vivo/core run infra:verificar"
   }
 }

@@ -54,7 +54,9 @@ if (isMain) {
   migrate(db, MIGRATIONS_DIR, (m) => console.log(m))
     .then((done) => console.log(done.length ? `${done.length} migración(es) aplicada(s)` : "Base de datos al día"))
     .catch((err) => {
-      console.error(err);
+      // Mensaje corto y sin datos de conexión (la URL puede contener la contraseña).
+      console.error(`✖ No se pudieron aplicar las migraciones: ${err?.code ? `${err.code} ` : ""}${err?.message ?? err}`);
+      console.error("  Ejecuta pnpm infra:verificar para diagnosticar la conexión.");
       process.exitCode = 1;
     })
     .finally(() => db.close());
