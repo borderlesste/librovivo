@@ -1,0 +1,13 @@
+# Ficha de Google Play — tareas pendientes (no publicar)
+
+Basado en la sección 7 de la especificación v1.3. Nada se subió a Play Console.
+
+1. **Las imágenes `01…06-*.png` de la raíz son maquetas**, no capturas de un Android compilado. Conservar titulares y composición, pero sustituir la interfaz por capturas del cliente Android real y probado.
+2. **Orden:** 01 Biblioteca (mostrar varios grupos por categoría, como la app actual; la maqueta muestra una cuadrícula sin grupos), 02 Traducción, 03 Lector, 04 Conversación, 05 Actividad.
+3. **Retirar `06-prueba.png` («Pruébalo primero / Sin tarjeta»)**: el producto ya no tiene período de prueba ni cobro. Si hace falta una sexta imagen, mostrar la app gratuita con el banner real marcado «Publicidad» en la Biblioteca, solo si ya está activo en la versión de lanzamiento.
+4. Formatos: teléfono 1080×1920 PNG RGB; ícono 512×512 PNG RGBA ≤ 1024 KB sin redondear (ya cumple `icono-512.png`); gráfico de funciones 1024×500 PNG RGB.
+5. Texto de ficha: describir el producto como **gratis con anuncios** cuando estén activos; no mostrar precio, suscripción ni checkout. Completar la declaración «Contiene anuncios» y la sección de seguridad de los datos.
+6. Localizar ficha y capturas por mercado; preparar pt-BR para Brasil cuando la interfaz esté traducida y revisada.
+7. Verificar la disponibilidad comercial del nombre «Libro Vivo» antes de publicar.
+
+Como referencia visual de la app web actual, `tests/e2e/recorrido.py` genera capturas en `tests/e2e/capturas/` (no sirven como capturas de Play porque no son del cliente Android).

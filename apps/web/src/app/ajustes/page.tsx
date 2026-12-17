@@ -1,0 +1,182 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import type { CategoryDto, LibraryDto, QuotaSummary, Resource } from "@libro-vivo/core/client";
+import { api, ApiError } from "@/lib/api";
+import { formatDate, useLocale, useT } from "@/i18n";
+import { Header, Notice } from "@/components/ui";
+
+interface Me {
+  account: { email: string; adPrivacy: "unknown" | "non_personalized" | "declined"; audience: "unknown" | "adult" | "minor" };
+}
+
+const RESOURCES: Resource[] = ["imports", "questions", "voice_questions", "translation_words", "activities"];
+
+export default function SettingsPage() {
+  const t = useT();
+  const locale = useLocale();
+  const [me, setMe] = useState<Me | null>(null);
+  const [quota, setQuota] = useState<QuotaSummary | null>(null);
+  const [cats, setCats] = useState<CategoryDto[]>([]);
+  const [newCat, setNewCat] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [m, lib] = await Promise.all([api<Me>("/auth/me"), api<LibraryDto>("/library")]);
+      setMe(m);
+      setQuota(lib.quota);
+      setCats(lib.categories.filter((c) => c.own));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("common.error"));
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function run(fn: () => Promise<unknown>) {
+    setError(null);
+    try {
+      await fn();
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("common.error"));
+    }
+  }
+
+  async function logout() {
+    await api("/auth/logout", { method: "POST", body: {} });
+    window.location.href = "/acceso";
+  }
+
+  return (
+    <>
+      <Header back="/biblioteca" />
+      <main id="contenido" className="page stack">
+        <h1>{t("settings.title")}</h1>
+        {error ? <Notice kind="error">{error}</Notice> : null}
+
+        <section className="card stack" aria-labelledby="acc-title">
+          <h2 id="acc-title">{t("settings.account")}</h2>
+          <span>{me?.account.email}</span>
+          <button className="btn" onClick={logout}>
+            {t("auth.logout")}
+          </button>
+        </section>
+
+        <section className="card stack" aria-labelledby="quota-title">
+          <h2 id="quota-title">{t("settings.quota")}</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            Todo es gratis. Los límites solo controlan el costo durante el piloto; no se puede comprar más cupo ni ganarlo viendo anuncios.
+          </p>
+          {quota ? (
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <tbody>
+                {RESOURCES.map((r) => (
+                  <tr key={r} style={{ borderTop: "1px solid var(--line)" }}>
+                    <th scope="row" style={{ textAlign: "left", padding: "8px 0", fontWeight: 600 }}>
+                      {t(`quota.${r}` as const)}
+                    </th>
+                    <td style={{ textAlign: "right" }}>
+                      {quota.items[r].remaining} de {quota.items[r].limit} disponibles
+                    </td>
+                  </tr>
+                ))}
+                <tr style={{ borderTop: "1px solid var(--line)" }}>
+                  <th scope="row" style={{ textAlign: "left", padding: "8px 0", fontWeight: 600 }}>
+                    {t("quota.activeBooks")}
+                  </th>
+                  <td style={{ textAlign: "right" }}>
+                    {quota.activeBooks.used} de {quota.activeBooks.limit}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          ) : null}
+          {quota ? <span className="small muted">{t("settings.resets", { d: formatDate(quota.resetAt, locale) })}</span> : null}
+        </section>
+
+        <section className="card stack" aria-labelledby="cat-title">
+          <h2 id="cat-title">{t("settings.categories")}</h2>
+          {cats.length === 0 ? <span className="small muted">Aún no creaste categorías propias.</span> : null}
+          <ul style={{ listStyle: "none", padding: 0, margin: 0 }} className="stack">
+            {cats.map((c) => (
+              <li key={c.id} className="row" style={{ justifyContent: "space-between" }}>
+                <span>{c.name}</span>
+                <span className="row">
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => {
+                      const name = window.prompt(t("settings.rename"), c.name);
+                      if (name && name.trim() !== c.name) void run(() => api(`/categories/${c.id}`, { method: "PATCH", body: { name } }));
+                    }}
+                  >
+                    {t("settings.rename")}
+                  </button>
+                  <button
+                    className="btn btn-sm btn-danger"
+                    onClick={() => {
+                      if (window.confirm("Sus libros pasarán a «Sin categoría» sin perder el progreso.")) void run(() => api(`/categories/${c.id}`, { method: "DELETE" }));
+                    }}
+                  >
+                    {t("settings.delete")}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(() => api("/categories", { body: { name: newCat } })).then(() => setNewCat(""));
+            }}
+          >
+            <input type="text" maxLength={40} placeholder="Nueva categoría" aria-label="Nueva categoría" value={newCat} onChange={(e) => setNewCat(e.target.value)} style={{ flex: 1 }} />
+            <button className="btn btn-sm" disabled={newCat.trim().length < 2}>
+              Crear
+            </button>
+          </form>
+        </section>
+
+        <section id="anuncios" className="card stack" aria-labelledby="ads-title">
+          <h2 id="ads-title">{t("settings.ads")}</h2>
+          <p style={{ margin: 0 }}>{t("settings.adsBody")}</p>
+          <p className="small muted" style={{ margin: 0 }}>
+            Versión de prueba: el banner es simulado y no se conecta a ninguna red publicitaria.
+          </p>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={me?.account.audience === "adult"}
+              onChange={(e) => void run(() => api("/ads/preferences", { method: "PUT", body: { audience: e.target.checked ? "adult" : "unknown" } }))}
+            />
+            <span>{t("settings.adult")}</span>
+          </label>
+          <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack" disabled={me?.account.audience !== "adult"}>
+            <legend className="small muted">Preferencia</legend>
+            <label className="checkbox">
+              <input
+                type="radio"
+                name="adpriv"
+                checked={me?.account.adPrivacy === "non_personalized"}
+                onChange={() => void run(() => api("/ads/preferences", { method: "PUT", body: { privacy: "non_personalized" } }))}
+              />
+              <span>{t("settings.adsNP")}</span>
+            </label>
+            <label className="checkbox">
+              <input
+                type="radio"
+                name="adpriv"
+                checked={me?.account.adPrivacy === "declined"}
+                onChange={() => void run(() => api("/ads/preferences", { method: "PUT", body: { privacy: "declined" } }))}
+              />
+              <span>{t("settings.adsNo")}</span>
+            </label>
+          </fieldset>
+        </section>
+      </main>
+    </>
+  );
+}

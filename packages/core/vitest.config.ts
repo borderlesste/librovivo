@@ -1,4 +1,8 @@
+import { existsSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+
+// Usa el .env de la raíz si existe (solo para leer TEST_DATABASE_URL).
+if (existsSync("../../.env")) process.loadEnvFile("../../.env");
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "postgres://postgres@localhost:5432/librovivo_test";
 

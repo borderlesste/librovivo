@@ -245,7 +245,8 @@ export async function ask(ctx: Ctx, accountId: string, bookId: string, input: As
     if (question.length < 2 || question.length > 500) throw new AppError("invalid_input", "Escribe una pregunta (hasta 500 caracteres).");
     passages = await authorizedPassages(ctx.db, book, rs.intervals, conv.spoilers_allowed, question, resumeOffset);
   }
-  const lang = guessQuestionLang(question, input.uiLang ?? "es");
+  // Al explicar, la pregunta incluye texto del libro: se responde en el idioma de la interfaz.
+  const lang = mode === "explain" && !input.question ? (input.uiLang ?? "es") : guessQuestionLang(question, input.uiLang ?? "es");
   const scope = conv.spoilers_allowed ? "unrestricted" : "safe";
 
   const reservations: string[] = [];
