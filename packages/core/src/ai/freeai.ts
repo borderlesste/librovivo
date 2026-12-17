@@ -91,12 +91,40 @@ class Limiter {
 }
 
 /** Mensaje y código para cada respuesta HTTP no exitosa del proveedor. */
-function httpError(status: number): AppError {
-  if (status === 401 || status === 403) return new AppError("ai_provider_error", "FreeAI rechazó el token del servidor (revisa FREEAI_API_KEY).");
-  if (status === 404) return new AppError("ai_provider_error", "El modelo configurado ya no está disponible en FreeAI (la disponibilidad de modelos cambia).");
-  if (status === 400 || status === 422) return new AppError("ai_provider_error", "FreeAI no aceptó la solicitud (revisa FREEAI_TEXT_MODEL).");
-  if (status === 429) return new AppError("rate_limited", "FreeAI está limitando las solicitudes. Inténtalo en un minuto.");
-  return new AppError("ai_provider_error", "El proveedor de IA no está disponible ahora.");
+/**
+ * Motivo que da FreeAI en una respuesta de error, saneado: sin tokens ni cabeceras, una línea, máx. 240 caracteres.
+ * Va en details (consola y validador); al lector solo se le muestra el mensaje genérico.
+ */
+export async function providerMessage(res: Response): Promise<string> {
+  let raw = "";
+  try {
+    raw = (await res.text()).slice(0, 4000);
+  } catch {
+    return "";
+  }
+  let msg = raw;
+  try {
+    const j: any = JSON.parse(raw);
+    msg = String(j?.error?.message ?? j?.message ?? j?.detail ?? j?.error ?? raw);
+  } catch {
+    /* texto plano */
+  }
+  return msg
+    .replace(/fai_[A-Za-z0-9_\-.]+/g, "fai_***")
+    .replace(/Bearer\s+\S+/gi, "Bearer ***")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 240);
+}
+
+function httpError(status: number, detail = ""): AppError {
+  const details = detail ? { providerStatus: status, providerMessage: detail } : { providerStatus: status };
+  if (status === 401 || status === 403) return new AppError("ai_provider_error", "FreeAI rechazó el token del servidor (revisa FREEAI_API_KEY).", 502, details);
+  if (status === 404) return new AppError("ai_provider_error", "El modelo configurado no está disponible en FreeAI (la disponibilidad de modelos cambia).", 502, details);
+  if (status === 400 || status === 422) return new AppError("ai_provider_error", "FreeAI no aceptó la solicitud (revisa FREEAI_TEXT_MODEL).", 502, details);
+  if (status === 429) return new AppError("rate_limited", "FreeAI está limitando las solicitudes. Inténtalo en un minuto.", 429, details);
+  return new AppError("ai_provider_error", "El proveedor de IA no está disponible ahora.", 502, details);
 }
 
 export interface ChatOutcome {
@@ -157,7 +185,7 @@ export class FreeAiText implements TextAI {
           await this.sleep(Number.isFinite(retryAfter) ? Math.min(retryAfter * 1000, 20_000) : 500 * 2 ** attempt);
           continue;
         }
-        if (!res.ok) throw httpError(res.status);
+        if (!res.ok) throw httpError(res.status, await providerMessage(res));
         const json: any = await res.json().catch(() => {
           throw new AppError("ai_invalid_output", "FreeAI devolvió una respuesta que no es JSON.");
         });

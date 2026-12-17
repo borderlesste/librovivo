@@ -27,7 +27,10 @@ export function json(data: unknown, status = 200): Response {
 
 export function errorResponse(err: unknown): Response {
   if (err instanceof AppError) {
-    return json({ error: { code: err.code, message: err.message, details: err.details ?? null } }, err.status);
+    // El detalle del proveedor de IA queda en la consola del servidor; al lector solo llega el mensaje genérico.
+    const { providerMessage, providerStatus, ...details } = (err.details ?? {}) as Record<string, unknown>;
+    if (providerStatus) console.error(`[api] proveedor de IA respondió ${providerStatus}${providerMessage ? `: ${providerMessage}` : ""}`);
+    return json({ error: { code: err.code, message: err.message, details: Object.keys(details).length ? details : null } }, err.status);
   }
   // Nunca se devuelve ni se registra contenido del usuario.
   console.error("[api] error no controlado:", (err as Error)?.name, (err as any)?.code ?? "");

@@ -26,13 +26,14 @@ Revisión de las páginas públicas de FreeAI: 17-12-2026 ([inicio y API](https:
 
 1. En `.env` de la raíz (nunca en un chat ni en git): `FREEAI_API_KEY=<tu token>` y `AI_TEXT_PROVIDER=freeai`. Deja `AI_REAL_BOOKS_ENABLED=false`.
 2. Elige un **modelo de texto multilingüe explícito** en [freeai.com/models](https://www.freeai.com/models) **sin** la marca «May train on prompts». `pnpm freeai:modelos` lista lo que expone la API, si ofrece `/models`. Pon el ID exacto en `FREEAI_TEXT_MODEL`. `auto/coding:free` no sirve.
-3. Ejecuta `pnpm freeai:validar`. Usa solo los EPUB ficticios y genera `docs/freeai-resultados-AAAA-MM-DD.md` con:
+3. Si no sabes qué identificador acepta la API (FreeAI no documenta el formato del campo `model`), ejecuta `pnpm freeai:probar` (prueba una lista de candidatos sin marca de entrenamiento) o `pnpm freeai:probar <id1> <id2>`. Cada prueba es una solicitud mínima sin texto de libros y muestra el estado HTTP, el motivo que da FreeAI y el modelo declarado. Sirve solo un identificador marcado con ✔ (aceptado y con el modelo fijado).
+4. Ejecuta `pnpm freeai:validar`. Usa solo los EPUB ficticios y genera `docs/freeai-resultados-AAAA-MM-DD.md` con:
    - Si la API devuelve el campo `model` y si el modelo queda fijado en todas las respuestas.
    - Traducción EN→ES y PT-BR→ES (cifras, nombres y párrafos), con las muestras para la revisión bilingüe.
    - Pregunta con cita exacta, pregunta sin evidencia, sin spoilers y actividad.
    - Carga pequeña, respuestas 429 y latencias p50/p95.
-4. Si sale **NO APROBADO**, prueba otro modelo explícito. Si ningún modelo queda fijado (FreeAI cambia de modelo o no lo declara), FreeAI no cumple la sección 8 para contenido real.
-5. Con el informe aprobado puedes usar FreeAI en la demo (libros de muestra) con `AI_TEXT_PROVIDER=freeai`.
+5. Si sale **NO APROBADO**, prueba otro modelo explícito. Si ningún modelo queda fijado (FreeAI cambia de modelo o no lo declara), FreeAI no cumple la sección 8 para contenido real.
+6. Con el informe aprobado puedes usar FreeAI en la demo (libros de muestra) con `AI_TEXT_PROVIDER=freeai`.
 
 ## Lo que sigue bloqueado (externo)
 

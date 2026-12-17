@@ -75,7 +75,11 @@ async function timed<T>(fn: () => Promise<T>): Promise<{ value?: T; error?: any;
   }
 }
 
-const errText = (e: any) => `${e?.code ?? "error"}: ${e?.message ?? String(e)}`;
+const errText = (e: any) => {
+  const st = e?.details?.providerStatus ? ` [HTTP ${e.details.providerStatus}]` : "";
+  const pm = e?.details?.providerMessage ? ` FreeAI dice: «${e.details.providerMessage}»` : "";
+  return `${e?.code ?? "error"}: ${e?.message ?? String(e)}${st}${pm}`;
+};
 
 async function translationCheck(ai: FreeAiText, id: string, book: SampleBook, chapter: number, source: string, target: string): Promise<CheckResult> {
   const ps = passagesOf(book, [chapter]);

@@ -1,6 +1,7 @@
 /**
  * Herramientas de FreeAI para el responsable del proyecto (se ejecutan en tu equipo, con tu .env):
  *   pnpm freeai:modelos   → modelos que la API expone (si ofrece /models) y aviso si el configurado no aparece
+ *   pnpm freeai:probar [ID…] → prueba identificadores de modelo con una solicitud mínima (sin texto de libros)
  *   pnpm freeai:validar   → validación de la sección 8 con los EPUB ficticios; escribe docs/freeai-resultados-AAAA-MM-DD.md
  * La clave se lee de FREEAI_API_KEY (.env). Nunca se imprime ni se escribe en el informe.
  */
@@ -46,6 +47,52 @@ async function main() {
     return;
   }
 
+  if (cmd === "probar") {
+    // Candidatos sin la marca «May train on prompts» en freeai.com/models (revisión 17-12-2026), en los formatos que lista cada proveedor.
+    const defaults = [
+      "deepseek/deepseek-v3.2",
+      "deepseek-v3.2",
+      "deepseek-ai/deepseek-v3.2-maas",
+      "mistralai/mistral-large-2512",
+      "mistral-large-2512",
+      "qwen/qwen3.5-397b-a17b:free",
+      "Qwen/Qwen3.5-397B-A17B",
+      "openai/gpt-oss-120b",
+      "llama-3.3-70b-instruct",
+      "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "gemini-2.5-flash",
+    ];
+    const args = process.argv.slice(3).filter((a) => a !== "--");
+    const ids = args.length ? args : defaults;
+    console.log(`Probando ${ids.length} identificador(es) con una solicitud mínima («di listo»), sin contenido de libros…\n`);
+    const ok: string[] = [];
+    for (const id of ids) {
+      if (isAutoRoute(id)) {
+        console.log(`✖ ${id} — ruta automática: no se admite`);
+        continue;
+      }
+      const ai = new FreeAiText({ apiKey: key, model: id, timeoutMs: 45_000, maxConcurrency: 1, maxRequestsPerMinute: 20, maxRetries: 1 });
+      const t = Date.now();
+      try {
+        const r = await ai.chat("Responde solo con la palabra: listo", "Di «listo».", "probe", { allowModelMismatch: true });
+        const pinned = r.model === id;
+        if (pinned) ok.push(id);
+        console.log(`${pinned ? "✔" : "⚠"} ${id} — responde (${Date.now() - t} ms) · modelo declarado: «${r.model || "(ninguno)"}»${pinned ? "" : " → NO coincide: no sirve para Libro Vivo"}`);
+      } catch (err: any) {
+        const st = err?.details?.providerStatus ? `HTTP ${err.details.providerStatus}` : (err?.code ?? "error");
+        console.log(`✖ ${id} — ${st}${err?.details?.providerMessage ? ` · FreeAI dice: «${err.details.providerMessage}»` : ` · ${err?.message ?? ""}`}`);
+      }
+    }
+    console.log(
+      ok.length
+        ? `\nAceptados y fijados: ${ok.join(", ")}.\nPon uno en FREEAI_TEXT_MODEL (comprueba en freeai.com/models que no tenga «May train on prompts») y ejecuta pnpm freeai:validar.`
+        : "\nNingún identificador quedó aceptado y fijado. Pasa esta salida para revisarla.",
+    );
+    process.exitCode = ok.length ? 0 : 1;
+    return;
+  }
+
   if (cmd === "validar") {
     const model = cfg.FREEAI_TEXT_MODEL ?? "";
     if (!model) fail("Falta FREEAI_TEXT_MODEL: elige un modelo de texto multilingüe explícito (pnpm freeai:modelos).");
@@ -69,7 +116,7 @@ async function main() {
     return;
   }
 
-  fail("Uso: pnpm freeai:validar | pnpm freeai:modelos");
+  fail("Uso: pnpm freeai:validar | pnpm freeai:modelos | pnpm freeai:probar [ID…]");
 }
 
 main().catch((err) => {

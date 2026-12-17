@@ -75,7 +75,7 @@ describe("FreeAI: políticas publicadas aplicadas en el código", () => {
     const mk = (status: number) =>
       new FreeAiText({ apiKey: "fai_clave_de_prueba_123", model: MODEL, timeoutMs: 1000, maxConcurrency: 1, maxRequestsPerMinute: 10, maxRetries: 0, fetchImpl: (async () => new Response("", { status })) as any });
     await expect(mk(401).chat("s", "u", "t")).rejects.toThrow(/token/);
-    await expect(mk(404).chat("s", "u", "t")).rejects.toThrow(/ya no está disponible/);
+    await expect(mk(404).chat("s", "u", "t")).rejects.toThrow(/no está disponible en FreeAI/);
     await expect(mk(400).chat("s", "u", "t")).rejects.toThrow(/FREEAI_TEXT_MODEL/);
     // Respuesta sin campo model: no se puede garantizar el modelo → se descarta.
     const noModel = new FreeAiText({
@@ -89,6 +89,22 @@ describe("FreeAI: políticas publicadas aplicadas en el código", () => {
     });
     await expect(noModel.chat("s", "u", "t")).rejects.toThrow(/modelo autorizado/);
     expect(metrics.some((m) => m.name === "ai.model_mismatch" && m.tags.model === "(ninguno)")).toBe(true);
+  });
+
+  it("muestra el motivo de FreeAI en un 400, saneado y sin el token", async () => {
+    const ai = new FreeAiText({
+      apiKey: "fai_clave_de_prueba_123",
+      model: MODEL,
+      timeoutMs: 1000,
+      maxConcurrency: 1,
+      maxRequestsPerMinute: 10,
+      maxRetries: 0,
+      fetchImpl: (async () =>
+        new Response(JSON.stringify({ error: { message: "Model 'x' not found for key fai_SECRETO_abc. Use provider/model.\n<b>hint</b>" } }), { status: 400 })) as any,
+    });
+    const err: any = await ai.chat("s", "u", "t").catch((e) => e);
+    expect(err.details).toEqual({ providerStatus: 400, providerMessage: "Model 'x' not found for key fai_*** Use provider/model. hint" });
+    expect(JSON.stringify(err)).not.toContain("SECRETO");
   });
 
   it("libros reales: ni con el interruptor activo se usan sin términos confirmados ni modelo sin entrenamiento", () => {
