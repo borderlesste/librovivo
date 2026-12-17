@@ -1,0 +1,21 @@
+{
+  "name": "libro-vivo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Libro Vivo — app web móvil para leer, traducir y conversar con EPUB propios (MVP gratuito con anuncios de prueba).",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "db:migrate": "pnpm --filter @libro-vivo/core exec tsx src/db/migrate.ts",
+    "samples:build": "pnpm --filter @libro-vivo/core exec tsx ../../samples/build-samples.ts",
+    "dev": "pnpm --filter @libro-vivo/web dev",
+    "worker": "pnpm --filter @libro-vivo/worker start",
+    "build": "pnpm --filter @libro-vivo/web build",
+    "start": "pnpm --filter @libro-vivo/web start",
+    "test": "pnpm --filter @libro-vivo/core test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter @libro-vivo/web lint"
+  }
+}

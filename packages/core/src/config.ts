@@ -1,0 +1,118 @@
+import { z } from "zod";
+
+const bool = z
+  .enum(["true", "false", "1", "0", ""])
+  .optional()
+  .transform((v) => v === "true" || v === "1");
+
+const int = (def: number) =>
+  z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined || v === "" ? def : Number.parseInt(v, 10)))
+    .pipe(z.number().int().nonnegative());
+
+const schema = z.object({
+  DATABASE_URL: z.string().default("postgres://postgres@localhost:5432/librovivo"),
+  APP_BASE_URL: z.string().default("http://localhost:3000"),
+
+  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  STORAGE_LOCAL_DIR: z.string().default(".data/storage"),
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().default("us-east-1"),
+  S3_BUCKET: z.string().default("libro-vivo-privado"),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_FORCE_PATH_STYLE: bool,
+
+  // IA de texto: 'mock' simula solo con los EPUB ficticios; 'freeai' usa el adaptador servidor.
+  AI_TEXT_PROVIDER: z.enum(["mock", "freeai"]).default("mock"),
+  // Interruptor de servidor: libros reales de usuarios hacia un proveedor externo. Desactivado por defecto (sección 8).
+  AI_REAL_BOOKS_ENABLED: bool,
+  FREEAI_API_KEY: z.string().optional(),
+  FREEAI_TEXT_MODEL: z.string().optional(),
+  FREEAI_TIMEOUT_MS: int(30000),
+  FREEAI_MAX_CONCURRENCY: int(2),
+  FREEAI_MAX_REQUESTS_PER_MINUTE: int(40),
+  FREEAI_MAX_RETRIES: int(2),
+
+  TRANSCRIPTION_PROVIDER: z.enum(["mock", "none"]).default("mock"),
+
+  // Publicidad: 'off' | 'mock'. Nunca hay anuncios reales en esta entrega.
+  ADS_MODE: z.enum(["off", "mock"]).default("mock"),
+
+  // Cupos piloto (configurables, mes calendario UTC).
+  QUOTA_ACTIVE_BOOKS: int(5),
+  QUOTA_IMPORTS_PER_MONTH: int(5),
+  QUOTA_QUESTIONS_PER_MONTH: int(20),
+  QUOTA_VOICE_QUESTIONS_PER_MONTH: int(3),
+  QUOTA_TRANSLATION_WORDS_PER_MONTH: int(2000),
+  QUOTA_ACTIVITIES_PER_MONTH: int(5),
+
+  // Límites de importación.
+  IMPORT_MAX_BYTES: int(20 * 1024 * 1024),
+  IMPORT_MAX_UNCOMPRESSED_BYTES: int(120 * 1024 * 1024),
+  IMPORT_MAX_FILES: int(2000),
+  IMPORT_MAX_TEXT_CHARS: int(3_000_000),
+
+  VOICE_MAX_SECONDS: int(30),
+  VOICE_MAX_BYTES: int(2 * 1024 * 1024),
+
+  TRANSLATION_PAIRS: z.string().default("en>es,es>en,pt-BR>es,es>pt-BR,en>pt-BR,pt-BR>en"),
+  TRANSLATION_VERSION: z.string().default("t1"),
+  TRANSLATION_BATCH_PARAGRAPHS: int(8),
+  TRANSLATION_FULL_BOOK_ENABLED: bool,
+
+  SESSION_DAYS: int(30),
+  WORKER_POLL_MS: int(1500),
+});
+
+export type AppConfig = z.infer<typeof schema>;
+
+let cached: AppConfig | undefined;
+
+export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
+  return schema.parse(env);
+}
+
+export function getConfig(): AppConfig {
+  if (!cached) cached = loadConfig();
+  return cached;
+}
+
+/** Solo para pruebas. */
+export function setConfigForTests(overrides: Partial<Record<keyof AppConfig, string>>): AppConfig {
+  cached = loadConfig({ ...process.env, ...overrides });
+  return cached;
+}
+
+export interface QuotaLimits {
+  activeBooks: number;
+  imports: number;
+  questions: number;
+  voiceQuestions: number;
+  translationWords: number;
+  activities: number;
+}
+
+export function quotaLimits(cfg: AppConfig = getConfig()): QuotaLimits {
+  return {
+    activeBooks: cfg.QUOTA_ACTIVE_BOOKS,
+    imports: cfg.QUOTA_IMPORTS_PER_MONTH,
+    questions: cfg.QUOTA_QUESTIONS_PER_MONTH,
+    voiceQuestions: cfg.QUOTA_VOICE_QUESTIONS_PER_MONTH,
+    translationWords: cfg.QUOTA_TRANSLATION_WORDS_PER_MONTH,
+    activities: cfg.QUOTA_ACTIVITIES_PER_MONTH,
+  };
+}
+
+export function translationPairs(cfg: AppConfig = getConfig()): Array<[string, string]> {
+  return cfg.TRANSLATION_PAIRS.split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const [a, b] = p.split(">");
+      return [a ?? "", b ?? ""] as [string, string];
+    })
+    .filter(([a, b]) => a && b);
+}
