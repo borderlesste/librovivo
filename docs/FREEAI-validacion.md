@@ -1,26 +1,41 @@
-# FreeAI — lista de validación antes de habilitar libros reales (sección 8)
+# FreeAI — políticas, implementación y validación (sección 8)
 
-Verificación documental: 17-12-2026. La página pública de FreeAI indica la URL base `https://www.freeai.com/api/v1`, un ejemplo con el SDK compatible con OpenAI (`chat.completions.create`), un token creado en Settings → API y un límite anunciado de hasta 100 solicitudes por minuto por cuenta. **No** documenta embeddings, transcripción, audio ni un modo JSON, ni cómo fijar el proveedor efectivo. No se hizo ninguna solicitud autenticada, no se crearon cuentas ni claves.
+Revisión de las páginas públicas de FreeAI: 17-12-2026 ([inicio y API](https://www.freeai.com/), [modelos](https://www.freeai.com/models), [privacidad](https://www.freeai.com/privacy), [reglas de publicidad](https://www.freeai.com/advertise/rules)).
 
-## Qué está implementado
+## Lo que dicen las políticas publicadas
 
-- `packages/core/src/ai/freeai.ts`: adaptador de servidor con URL fija, `FREEAI_API_KEY` solo en el servidor, `FREEAI_TEXT_MODEL` obligatorio (se rechaza `auto/...`), concurrencia y tope por minuto configurables (por defecto 2 y 40/min), tiempo de espera, reintentos acotados que respetan `Retry-After`, y **rechazo de cualquier respuesta cuyo `model` no coincida** con el autorizado. Sin cambio automático de modelo ni de servicio.
-- Las citas usan referencias cortas (`P1…Pn`): el modelo nunca ve IDs internos y el servidor descarta cualquier cita fuera de la lista autorizada.
-- Traducción validada por párrafo (cobertura de IDs, vacíos, cifras, longitud y glosario); lo que falla queda en original y etiquetado.
-- Errores de acceso, saturación o salida inválida **no** gastan cupo del lector.
-- Telemetría agregada: modelo observado, latencia, tokens, códigos de error; nunca texto.
-- Búsqueda con el índice de texto de Postgres (no se asume endpoint de embeddings). Voz separada (transcripción por interfaz propia; lectura con la síntesis del dispositivo).
-- Pruebas con doble local de `fetch`: URL y cabecera, mapeo de citas, `Retry-After`, modelo no autorizado, salida inválida, saturación persistente y traducción con cifras alteradas.
+| Tema | Qué publica FreeAI | Consecuencia en Libro Vivo |
+|---|---|---|
+| Costo | Cada solicitud cuesta 0 US$; funciona con los niveles gratuitos de decenas de proveedores. | El costo no es un bloqueo. |
+| API | URL base `https://www.freeai.com/api/v1`, compatible con OpenAI; token en Settings → API; sin tope diario; hasta **100 solicitudes/min por cuenta**. | URL fija en el código; tope configurable que nunca pasa de 99/min. |
+| Términos de servicio | **No hay términos publicados.** El uso comercial y el uso de las respuestas en productos para terceros no están tratados. | Condición 2 sin resolver con documentos públicos: hace falta confirmación **escrita**. |
+| Privacidad | El proveedor gratuito que responde **recibe el chat y sus archivos**; algunos proveedores pueden entrenar con lo que reciben (el catálogo lo indica por modelo); los datos se guardan hasta que se borran. Indica «no pegues secretos» y que no está pensado para menores de 13 años. | Solo se envían pasajes necesarios, sin datos de cuenta ni secretos; aviso visible al usuario cuando la IA es FreeAI; el modelo no debe estar marcado «May train on prompts». |
+| Catálogo | 388 modelos de 63 proveedores; ninguno aparece como «Terms allow it» por modelo: los proveedores figuran como «Terms: caution» o «Terms unclear». La disponibilidad cambia. | Ningún modelo queda aprobado solo por estar en el catálogo. Un modelo retirado da error; no hay sustitución automática. |
+| Rutas automáticas | `auto/coding:free` (ejemplo de código), `auto:free`, `auto`, `kilo-auto/free`, `openrouter/free`: eligen un modelo con capacidad y pasan a otro cuando se agota. | Todas se rechazan. Se exige un modelo explícito. |
+| Modelo efectivo | La interfaz muestra qué modelo respondió; para la API no se documenta si nombrar un modelo impide el cambio. | Cada respuesta se descarta si el campo `model` no coincide con el modelo configurado (o falta). El validador mide si el modelo queda fijado. |
 
-## Condiciones pendientes (bloqueos externos)
+## Implementado en el código
 
-1. **Token de pruebas del dueño del proyecto.** Con él, y solo con los EPUB ficticios (`AI_TEXT_PROVIDER=freeai`, `AI_REAL_BOOKS_ENABLED=false`), verificar un modelo explícito:
-   - EN→ES y PT-BR→ES (capítulos de *La isla de los faros* y *Tu primer huerto*); cifras, nombres y párrafos conservados.
-   - Preguntas con cita, sin evidencia y de capítulos no leídos (deben abstenerse).
-   - Estabilidad con carga pequeña; documentar capacidad real observada (no asumir 100/min).
-2. **Términos por escrito** de FreeAI **y del proveedor/modelo efectivo**: uso comercial en una app gratuita con anuncios, tratamiento, retención, borrado y entrenamiento con prompts/archivos. Su política indica que recibe el contenido enviado y que algunos proveedores pueden entrenar con él.
-3. Confirmar si se puede **fijar la ruta efectiva** y bloquear cambios de proveedor.
+- `packages/core/src/ai/freeai.ts`: URL fija; clave solo en el servidor; modelo explícito (se rechaza cualquier ruta automática del catálogo); concurrencia y tope por minuto (máx. 99); tiempo de espera; reintentos acotados que respetan `Retry-After`; mensajes claros para 401/403 (token), 404 (modelo retirado) y 400 (modelo no aceptado); se rechaza toda respuesta sin el modelo autorizado y se registra el modelo observado en métricas agregadas; nunca cambia de modelo ni de servicio.
+- `packages/core/src/ai/index.ts` → `realBooksBlockers()`: los libros reales solo usan FreeAI si `AI_REAL_BOOKS_ENABLED=true` **y** `FREEAI_TERMS_CONFIRMED` tiene la fecha y referencia de la confirmación escrita **y** `FREEAI_MODEL_NO_TRAINING_CONFIRMED=true`. Si falta algo, la lectura sigue igual y la IA no recibe el libro (no hay fallback ni «consentimiento» como sustituto).
+- Aviso al usuario en la conversación y en el panel de traducción cuando el proveedor es FreeAI.
+- `pnpm freeai:modelos` y `pnpm freeai:validar` (`packages/core/src/ai/freeai-cli.ts`, `freeai-validation.ts`).
+- Pruebas: `packages/core/test/freeai.test.ts` (rutas automáticas, tope, errores HTTP, ausencia del campo `model`, bloqueos de libros reales y validador completo contra un servidor simulado).
 
-Mientras no se cumplan: mantener `AI_REAL_BOOKS_ENABLED=false`. El adaptador es intercambiable (`TextAI` en `packages/core/src/ai/types.ts`) para aprobar otro proveedor sin rehacer la app.
+## Cómo validar con tu token (en tu equipo)
 
-Fuentes: [API y límites anunciados](https://www.freeai.com/), [catálogo de modelos](https://www.freeai.com/models), [política de privacidad](https://www.freeai.com/privacy).
+1. En `.env` de la raíz (nunca en un chat ni en git): `FREEAI_API_KEY=<tu token>` y `AI_TEXT_PROVIDER=freeai`. Deja `AI_REAL_BOOKS_ENABLED=false`.
+2. Elige un **modelo de texto multilingüe explícito** en [freeai.com/models](https://www.freeai.com/models) **sin** la marca «May train on prompts». `pnpm freeai:modelos` lista lo que expone la API, si ofrece `/models`. Pon el ID exacto en `FREEAI_TEXT_MODEL`. `auto/coding:free` no sirve.
+3. Ejecuta `pnpm freeai:validar`. Usa solo los EPUB ficticios y genera `docs/freeai-resultados-AAAA-MM-DD.md` con:
+   - Si la API devuelve el campo `model` y si el modelo queda fijado en todas las respuestas.
+   - Traducción EN→ES y PT-BR→ES (cifras, nombres y párrafos), con las muestras para la revisión bilingüe.
+   - Pregunta con cita exacta, pregunta sin evidencia, sin spoilers y actividad.
+   - Carga pequeña, respuestas 429 y latencias p50/p95.
+4. Si sale **NO APROBADO**, prueba otro modelo explícito. Si ningún modelo queda fijado (FreeAI cambia de modelo o no lo declara), FreeAI no cumple la sección 8 para contenido real.
+5. Con el informe aprobado puedes usar FreeAI en la demo (libros de muestra) con `AI_TEXT_PROVIDER=freeai`.
+
+## Lo que sigue bloqueado (externo)
+
+- **Condición 2:** confirmación escrita de FreeAI **y** del proveedor del modelo elegido sobre uso comercial en una app gratuita con anuncios, retención, borrado y entrenamiento. FreeAI no publica términos. Sin eso, `FREEAI_TERMS_CONFIRMED` queda vacío y ningún libro real sale hacia FreeAI.
+- **Edad mínima:** FreeAI no está pensado para menores de 13 años. Antes de abrir libros reales a terceros, añade una verificación de edad en el registro y revisa la política de privacidad de Libro Vivo (el contenido llega a FreeAI y al proveedor).
+- El límite de 100/min es anunciado, no capacidad garantizada; ajusta los cupos con los datos del informe.

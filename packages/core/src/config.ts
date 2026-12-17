@@ -1,4 +1,28 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { z } from "zod";
+
+/**
+ * Carga el .env de la raíz del monorepo (donde está pnpm-workspace.yaml) para scripts de consola y el trabajador.
+ * Las variables ya definidas en el entorno tienen prioridad. Next.js lo carga desde next.config.ts.
+ */
+export function loadRootEnv(start = process.cwd()): string | null {
+  let dir = path.resolve(start);
+  for (let i = 0; i < 8; i++) {
+    if (existsSync(path.join(dir, "pnpm-workspace.yaml"))) {
+      const file = path.join(dir, ".env");
+      if (existsSync(file)) {
+        process.loadEnvFile(file);
+        return file;
+      }
+      return null;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
 
 const bool = z
   .enum(["true", "false", "1", "0", ""])
@@ -35,6 +59,11 @@ const schema = z.object({
   FREEAI_MAX_CONCURRENCY: int(2),
   FREEAI_MAX_REQUESTS_PER_MINUTE: int(40),
   FREEAI_MAX_RETRIES: int(2),
+  // Condiciones de la sección 8 para libros reales. FreeAI no publica términos de servicio:
+  // anota aquí la fecha (AAAA-MM-DD) y referencia de la confirmación ESCRITA obtenida de FreeAI y del proveedor efectivo.
+  FREEAI_TERMS_CONFIRMED: z.string().optional().default(""),
+  // true solo tras comprobar en freeai.com/models que el modelo elegido no tiene la marca «May train on prompts».
+  FREEAI_MODEL_NO_TRAINING_CONFIRMED: bool,
 
   TRANSCRIPTION_PROVIDER: z.enum(["mock", "none"]).default("mock"),
 

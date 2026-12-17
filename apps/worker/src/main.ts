@@ -2,7 +2,9 @@
  * Trabajador de Libro Vivo: procesa importaciones, traducciones y purgas en segundo plano,
  * separado del servidor web. Se puede ejecutar más de una instancia (FOR UPDATE SKIP LOCKED).
  */
-import { defaultCtx, getConfig, getDb, runOnce } from "@libro-vivo/core";
+import { ai, defaultCtx, getConfig, getDb, loadRootEnv, runOnce } from "@libro-vivo/core";
+
+loadRootEnv();
 
 let stopping = false;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -10,7 +12,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function main() {
   const cfg = getConfig();
   const ctx = defaultCtx();
-  console.log(`[trabajador] iniciado · IA=${cfg.AI_TEXT_PROVIDER} · libros reales con IA=${cfg.AI_REAL_BOOKS_ENABLED ? "sí" : "no"} · almacenamiento=${cfg.STORAGE_DRIVER}`);
+  const blockers = ai.realBooksBlockers(cfg);
+  console.log(`[trabajador] iniciado · IA=${cfg.AI_TEXT_PROVIDER} · libros reales con IA=${blockers.length ? "no" : "sí"} · almacenamiento=${cfg.STORAGE_DRIVER}`);
+  if (cfg.AI_TEXT_PROVIDER === "freeai") {
+    // Nunca se imprime la clave: solo si existe y qué modelo está fijado.
+    console.log(`[trabajador] FreeAI · modelo=${cfg.FREEAI_TEXT_MODEL || "(sin fijar)"} · clave=${cfg.FREEAI_API_KEY ? "configurada" : "falta"}`);
+    if (cfg.AI_REAL_BOOKS_ENABLED && blockers.length) console.log(`[trabajador] libros reales bloqueados: ${blockers.join("; ")}`);
+  }
   while (!stopping) {
     try {
       const worked = await runOnce(ctx);

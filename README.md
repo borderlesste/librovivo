@@ -43,10 +43,12 @@ Producción local: `pnpm build` y luego `pnpm start` + `pnpm worker`.
 ## Pruebas
 
 ```powershell
-pnpm test        # 59 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
+pnpm test        # 67 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
 pnpm typecheck
 pnpm e2e         # con la app y el trabajador en marcha; requiere: pip install playwright; python -m playwright install chromium
 ```
+
+FreeAI (en tu equipo, con tu token en `.env`): `pnpm freeai:modelos` y `pnpm freeai:validar` → informe en `docs/freeai-resultados-AAAA-MM-DD.md`. Pasos en [docs/FREEAI-validacion.md](docs/FREEAI-validacion.md).
 
 `pnpm samples:build` vuelve a generar `samples/la-isla-de-los-faros.epub` y `samples/tu-primer-huerto.epub`.
 
@@ -56,7 +58,8 @@ pnpm e2e         # con la app y el trabajador en marcha; requiere: pip install p
 |---|---|---|
 | `AI_TEXT_PROVIDER` | `mock` | `freeai` activa el adaptador servidor (URL fija `https://www.freeai.com/api/v1`) |
 | `AI_REAL_BOOKS_ENABLED` | `false` | No activar hasta cumplir [docs/FREEAI-validacion.md](docs/FREEAI-validacion.md) |
-| `FREEAI_API_KEY` / `FREEAI_TEXT_MODEL` | — | Solo en secretos del servidor; el modelo debe ser explícito (no `auto/...`) |
+| `FREEAI_API_KEY` / `FREEAI_TEXT_MODEL` | — | Solo en el `.env` del servidor; modelo explícito del catálogo (se rechazan `auto/coding:free`, `auto:free`, `kilo-auto/free`, `openrouter/free`…) |
+| `FREEAI_TERMS_CONFIRMED` / `FREEAI_MODEL_NO_TRAINING_CONFIRMED` | vacío / `false` | Requisitos adicionales para libros reales: confirmación escrita de términos y modelo sin «May train on prompts» |
 | `ADS_MODE` | `mock` | `off` lo desactiva. No existe modo real en esta entrega |
 | `STORAGE_DRIVER` | `local` | `s3` para almacenamiento compatible (MinIO, R2, S3) |
 | `QUOTA_*` | 5 · 5 · 20 · 3 · 2000 · 5 | Cupos piloto por mes calendario UTC |

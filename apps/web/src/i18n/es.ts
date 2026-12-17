@@ -144,6 +144,7 @@ export const es = {
   "chat.suggestions": "Sugerencias",
   "chat.unavailable": "IA no disponible",
   "chat.thinking": "Buscando en lo que llevas leído…",
+  "ai.freeaiNotice": "Tus preguntas y los fragmentos necesarios del libro se envían a FreeAI y al proveedor del modelo que responde, que los recibe; algunos proveedores podrían usarlos para entrenar. No escribas datos personales ni contraseñas.",
 
   "act.title": "Actividad del capítulo",
   "act.question": "Pregunta {x} de {y}",

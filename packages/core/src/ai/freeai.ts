@@ -12,8 +12,47 @@ import type {
   TranslateResult,
 } from "./types";
 
+/**
+ * Políticas publicadas por FreeAI (revisión del 17-12-2026, www.freeai.com, /models y /privacy):
+ * - No hay términos de servicio publicados; el uso comercial no está tratado.
+ * - El proveedor gratuito que responde recibe el contenido enviado; algunos pueden entrenar con él.
+ * - Las rutas automáticas eligen un modelo con capacidad y cambian a otro cuando se agota.
+ * - Límite anunciado: hasta 100 solicitudes por minuto por cuenta. La disponibilidad de modelos cambia.
+ * - "Do not paste secrets"; no está pensado para menores de 13 años.
+ * Por eso: URL fija, modelo explícito, cero rutas automáticas, verificación del modelo en cada respuesta,
+ * sin reintentar con otro modelo ni con otro servicio, y nunca datos de cuenta ni secretos en las solicitudes.
+ */
+
 /** URL base fija (sección 8). No se acepta otra desde configuración. */
 export const FREEAI_BASE_URL = "https://www.freeai.com/api/v1";
+
+/** Límite por cuenta anunciado por FreeAI. El tope configurado siempre queda por debajo. */
+export const FREEAI_ANNOUNCED_RPM = 100;
+
+/**
+ * Rutas que eligen o cambian el modelo por su cuenta: auto/…, auto:…, auto, kilo-auto/…, openrouter/free|auto,
+ * y cualquier segmento "auto". Ninguna es válida para lectura ni traducción.
+ */
+export function isAutoRoute(model: string): boolean {
+  const m = model.trim().toLowerCase();
+  if (!m) return true;
+  if (/^openrouter\/(free|auto)(\b|$)/.test(m)) return true;
+  return m.split(/[/:@]/).some((seg) => seg === "auto" || seg.endsWith("-auto") || seg.startsWith("auto-"));
+}
+
+export function assertAllowedModel(model: string | undefined): string {
+  if (!model || !model.trim()) {
+    throw new AppError("ai_unavailable", "FREEAI_TEXT_MODEL es obligatorio: elige un modelo de texto multilingüe explícito del catálogo de FreeAI.");
+  }
+  if (isAutoRoute(model)) {
+    throw new AppError(
+      "ai_unavailable",
+      `El modelo «${model}» es una ruta automática de FreeAI (puede cambiar de modelo y de proveedor). Fija un modelo explícito en FREEAI_TEXT_MODEL.`,
+    );
+  }
+  if (model.length > 200 || /\s/.test(model)) throw new AppError("ai_unavailable", "FREEAI_TEXT_MODEL no es un identificador válido.");
+  return model.trim();
+}
 
 export interface FreeAiOptions {
   apiKey: string;
@@ -51,29 +90,43 @@ class Limiter {
   }
 }
 
-export function assertAllowedModel(model: string | undefined): string {
-  if (!model) throw new AppError("ai_unavailable", "FREEAI_TEXT_MODEL es obligatorio: elige un modelo de texto multilingüe explícito.");
-  if (model.startsWith("auto")) throw new AppError("ai_unavailable", "No se permite un modelo 'auto' para lectura o traducción: fija un modelo explícito.");
-  return model;
+/** Mensaje y código para cada respuesta HTTP no exitosa del proveedor. */
+function httpError(status: number): AppError {
+  if (status === 401 || status === 403) return new AppError("ai_provider_error", "FreeAI rechazó el token del servidor (revisa FREEAI_API_KEY).");
+  if (status === 404) return new AppError("ai_provider_error", "El modelo configurado ya no está disponible en FreeAI (la disponibilidad de modelos cambia).");
+  if (status === 400 || status === 422) return new AppError("ai_provider_error", "FreeAI no aceptó la solicitud (revisa FREEAI_TEXT_MODEL).");
+  if (status === 429) return new AppError("rate_limited", "FreeAI está limitando las solicitudes. Inténtalo en un minuto.");
+  return new AppError("ai_provider_error", "El proveedor de IA no está disponible ahora.");
+}
+
+export interface ChatOutcome {
+  content: string;
+  /** Modelo que FreeAI declara en la respuesta. */
+  model: string;
 }
 
 export class FreeAiText implements TextAI {
   readonly name = "freeai";
   readonly simulated = false;
+  readonly model: string;
   private readonly limiter: Limiter;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(private readonly opts: FreeAiOptions) {
-    assertAllowedModel(opts.model);
+    this.model = assertAllowedModel(opts.model);
     if (!opts.apiKey) throw new AppError("ai_unavailable", "Falta FREEAI_API_KEY en los secretos del servidor.");
-    this.limiter = new Limiter(Math.max(1, opts.maxConcurrency), Math.max(1, opts.maxRequestsPerMinute));
+    const rpm = Math.max(1, Math.min(opts.maxRequestsPerMinute, FREEAI_ANNOUNCED_RPM - 1));
+    this.limiter = new Limiter(Math.max(1, opts.maxConcurrency), rpm);
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
 
-  /** Llama a chat completions. Reintentos acotados respetando Retry-After; nunca cambia de modelo ni de servicio. */
-  async chat(system: string, user: string, op: string): Promise<{ content: string; model: string }> {
+  /**
+   * Llama a chat completions. Reintentos acotados (429/5xx) respetando Retry-After; nunca cambia de modelo ni de servicio.
+   * Si la respuesta declara otro modelo (o no declara ninguno), se descarta, salvo en el sondeo de validación.
+   */
+  async chat(system: string, user: string, op: string, opts: { allowModelMismatch?: boolean } = {}): Promise<ChatOutcome> {
     let attempt = 0;
     for (;;) {
       await this.limiter.acquire();
@@ -87,8 +140,9 @@ export class FreeAiText implements TextAI {
           signal: ctrl.signal,
           headers: { "content-type": "application/json", authorization: `Bearer ${this.opts.apiKey}` },
           body: JSON.stringify({
-            model: this.opts.model,
+            model: this.model,
             temperature: 0.2,
+            stream: false,
             messages: [
               { role: "system", content: system },
               { role: "user", content: user },
@@ -96,26 +150,25 @@ export class FreeAiText implements TextAI {
           }),
         });
         status = res.status;
-        if (res.status === 429 || res.status >= 500) {
+        if ((res.status === 429 || res.status >= 500) && attempt < this.opts.maxRetries) {
+          attempt++;
           const retryAfter = Number.parseFloat(res.headers.get("retry-after") ?? "");
-          if (attempt < this.opts.maxRetries) {
-            attempt++;
-            const wait = Number.isFinite(retryAfter) ? Math.min(retryAfter * 1000, 20_000) : 500 * 2 ** attempt;
-            await this.sleep(wait);
-            continue;
-          }
-          throw new AppError(res.status === 429 ? "rate_limited" : "ai_provider_error", "El proveedor de IA no está disponible ahora.");
+          await recordMetric("ai.retry", 1, { op, provider: "freeai", status: res.status });
+          await this.sleep(Number.isFinite(retryAfter) ? Math.min(retryAfter * 1000, 20_000) : 500 * 2 ** attempt);
+          continue;
         }
-        if (!res.ok) throw new AppError("ai_provider_error", `El proveedor de IA respondió ${res.status}.`);
-        const json: any = await res.json();
+        if (!res.ok) throw httpError(res.status);
+        const json: any = await res.json().catch(() => {
+          throw new AppError("ai_invalid_output", "FreeAI devolvió una respuesta que no es JSON.");
+        });
         const observed = String(json?.model ?? "");
-        // Si la respuesta no garantiza el modelo autorizado, no se usa.
-        if (observed !== this.opts.model) {
-          await recordMetric("ai.model_mismatch", 1, { op, provider: "freeai" });
-          throw new AppError("ai_provider_error", "La respuesta no proviene del modelo autorizado.");
+        if (observed !== this.model) {
+          // Modelo observado solo como etiqueta corta agregada; nunca contenido.
+          await recordMetric("ai.model_mismatch", 1, { op, provider: "freeai", model: observed || "(ninguno)" });
+          if (!opts.allowModelMismatch) throw new AppError("ai_provider_error", "La respuesta no proviene del modelo autorizado; no se usa.");
         }
         const content = json?.choices?.[0]?.message?.content;
-        if (typeof content !== "string") throw new AppError("ai_invalid_output", "Respuesta de IA sin contenido.");
+        if (typeof content !== "string" || !content.trim()) throw new AppError("ai_invalid_output", "Respuesta de IA sin contenido.");
         await recordMetric("ai.latency_ms", Date.now() - started, { op, provider: "freeai", model: observed });
         await recordMetric("ai.tokens", Number(json?.usage?.total_tokens ?? 0), { op, provider: "freeai", model: observed });
         return { content, model: observed };
@@ -135,6 +188,16 @@ export class FreeAiText implements TextAI {
         this.limiter.release();
       }
     }
+  }
+
+  /** Lista de modelos si el endpoint compatible /models existe (FreeAI no lo documenta). */
+  async listModels(): Promise<{ available: boolean; ids: string[]; status: number }> {
+    const res = await this.fetchImpl(`${FREEAI_BASE_URL}/models`, { headers: { authorization: `Bearer ${this.opts.apiKey}` } }).catch(() => null);
+    if (!res) return { available: false, ids: [], status: 0 };
+    if (!res.ok) return { available: false, ids: [], status: res.status };
+    const json: any = await res.json().catch(() => ({}));
+    const ids = (Array.isArray(json?.data) ? json.data : []).map((m: any) => String(m?.id ?? "")).filter(Boolean);
+    return { available: true, ids, status: res.status };
   }
 
   async answer(req: AnswerRequest): Promise<AnswerResult> {

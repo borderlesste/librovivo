@@ -233,6 +233,11 @@ function Conversation() {
           </Notice>
         ) : null}
 
+        {conv.ai.available && conv.ai.provider === "freeai" ? (
+          <p className="small muted" style={{ margin: 0 }}>
+            {t("ai.freeaiNotice")}
+          </p>
+        ) : null}
         {hidden.length ? (
           <div className="hidden-group small">
             {t("chat.hidden", { n: hidden.length })} ·{" "}

@@ -20,7 +20,7 @@ Fecha: 17-12-2026 · Rama: `main` · Sin despliegue, sin cuentas externas, sin c
 
 **Traducción (§6).** Por capítulo o tramo con estimación previa y cupo; cola en segundo plano; estados preparando/disponible/parcial/error recuperable/no compatible; Original ↔ Traducido conserva el ancla; «Traducción por IA» y «Ver original» por pasaje; glosario privado por libro e idioma; reportar traducción; caché privada por cuenta, huella del libro, idioma y versión; cancelar y reintentar sin doble cupo. Idioma de origen del EPUB, detectado o corregido por el usuario. «Traducir libro completo» queda desactivado (sección 6: solo tras demostrar precisión, costo y tiempo).
 
-**FreeAI (§8).** Adaptador de servidor listo y probado con dobles locales; desactivado para libros reales (`AI_REAL_BOOKS_ENABLED=false`). Ver [FREEAI-validacion.md](FREEAI-validacion.md).
+**FreeAI (§8).** Adaptador de servidor ajustado a las políticas publicadas (revisadas el 17-12-2026): rechazo de todas las rutas automáticas, verificación del modelo en cada respuesta, tope ≤ 99/min, errores claros, aviso de privacidad al usuario. Libros reales bloqueados por código hasta que consten la confirmación escrita de términos y un modelo sin entrenamiento con prompts. Validador `pnpm freeai:validar` listo para ejecutarse con el token del dueño. Ver [FREEAI-validacion.md](FREEAI-validacion.md).
 
 **Android y Play (§7).** Banner AdMob preparado con unidades de demostración en [`android/`](../android/ADMOB.md). Notas de ficha en [PLAY-STORE.md](PLAY-STORE.md).
 
@@ -28,7 +28,7 @@ Fecha: 17-12-2026 · Rama: `main` · Sin despliegue, sin cuentas externas, sin c
 
 | Verificación | Resultado |
 |---|---|
-| `pnpm test` (Vitest, Postgres 16 real) | **59/59** pruebas: 23 de unidad, 36 de aceptación |
+| `pnpm test` (Vitest, Postgres 16 real) | **67/67** pruebas: 23 de unidad, 36 de aceptación, 8 de FreeAI (políticas y validador con servidor simulado) |
 | `tsc` en core, web y trabajador | Sin errores |
 | `next build` (producción) | Correcto |
 | Recorrido en Chrome, 390×844 ([tests/e2e/recorrido.py](../tests/e2e/recorrido.py)) | Registro → muestras → ficha → lectura de 2 capítulos → traducción → explicar pasaje → pregunta con cita → abstención por spoiler → cita y regreso → actividad → anuncio (carga y sin inventario) → lector sin anuncios. **0 errores de consola** |
@@ -38,7 +38,7 @@ Pruebas de aceptación de la especificación cubiertas (archivos en `packages/co
 
 ## Qué NO está validado
 
-- **FreeAI real:** sin token del dueño ni términos por escrito (bloqueo externo; §8). Ninguna llamada autenticada.
+- **FreeAI real:** el validador no se pudo ejecutar contra freeai.com desde el entorno de desarrollo (sin salida de red); debe correrse en el equipo del dueño con su token. FreeAI no publica términos de servicio: la condición 2 sigue pendiente (bloqueo externo).
 - **Transcripción real:** solo existe el doble de demostración (devuelve una pregunta de ejemplo para los libros de muestra). Falta elegir y aprobar un proveedor.
 - **Almacenamiento S3/MinIO:** el adaptador está escrito pero no se ejecutó contra un servicio; las pruebas usan memoria y la demo usa carpeta local.
 - **Cliente Android, AdMob y consentimiento UMP:** no compilados ni probados. Las capturas de Play siguen siendo maquetas.

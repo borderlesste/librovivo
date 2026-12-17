@@ -48,6 +48,7 @@ export const ptBR: Partial<Record<MessageKey, string>> = {
   "chat.noSpoilers": "Sem spoilers",
   "chat.placeholder": "Escreva sua pergunta…",
   "chat.seePassage": "Ver trecho original ›",
+  "ai.freeaiNotice": "Suas perguntas e os trechos necessários do livro são enviados à FreeAI e ao provedor do modelo que responde, que os recebe; alguns provedores podem usá-los para treinar. Não escreva dados pessoais nem senhas.",
   "act.title": "Atividade do capítulo",
   "act.next": "Próxima pergunta",
   "act.skip": "Pular atividade",

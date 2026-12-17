@@ -7,7 +7,8 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSampleEpub, HUERTO, ISLA } from "@libro-vivo/core";
+import { buildSampleEpub } from "../packages/core/src/samples/build";
+import { HUERTO, ISLA } from "../packages/core/src/samples/definitions";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 for (const [file, book] of [

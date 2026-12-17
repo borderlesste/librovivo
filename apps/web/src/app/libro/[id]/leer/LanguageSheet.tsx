@@ -239,6 +239,11 @@ export function LanguageSheet({
       <p className="small muted" style={{ margin: 0 }}>
         {t("tr.note")}
       </p>
+      {estimate?.aiProvider === "freeai" ? (
+        <p className="small muted" style={{ margin: 0 }}>
+          {t("ai.freeaiNotice")}
+        </p>
+      ) : null}
       <button className="btn" onClick={onClose}>
         {t("common.close")}
       </button>

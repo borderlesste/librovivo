@@ -41,6 +41,7 @@ export interface EstimateDto {
   paragraphCount: number;
   existing: null | { id: string; status: string };
   aiAvailable: boolean;
+  aiProvider?: string;
   aiMessage?: string;
 }
 
@@ -93,6 +94,7 @@ export async function estimateTranslation(
     paragraphCount: ps.length,
     existing: existing ?? null,
     aiAvailable: ai.ok,
+    aiProvider: ai.ok ? ai.ai.name : undefined,
     aiMessage: ai.ok ? undefined : ai.message,
   };
 }

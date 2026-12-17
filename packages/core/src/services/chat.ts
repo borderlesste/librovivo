@@ -173,7 +173,7 @@ export interface ConversationDto {
   spoilersAllowed: boolean;
   messages: MessageDto[];
   suggestions: string[];
-  ai: { available: boolean; simulated: boolean; message?: string };
+  ai: { available: boolean; simulated: boolean; provider?: string; message?: string };
   quota: { questions: number; voiceQuestions: number; resetAt: string };
 }
 
@@ -188,7 +188,7 @@ export async function getConversation(ctx: Ctx, accountId: string, bookId: strin
     spoilersAllowed: conv.spoilers_allowed,
     messages: await messagesFor(ctx.db, conv.id),
     suggestions: await suggestions(ctx.db, book, rs.intervals, conv.spoilers_allowed, uiLang),
-    ai: ai.ok ? { available: true, simulated: ai.ai.simulated } : { available: false, simulated: false, message: ai.message },
+    ai: ai.ok ? { available: true, simulated: ai.ai.simulated, provider: ai.ai.name } : { available: false, simulated: false, message: ai.message },
     quota: { questions: quota.items.questions.remaining, voiceQuestions: quota.items.voice_questions.remaining, resetAt: quota.resetAt },
   };
 }

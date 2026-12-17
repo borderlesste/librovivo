@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadRootEnv } from "../config";
 import { createDb, type Db } from "./index";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -27,6 +28,7 @@ export async function migrate(db: Db, dir = MIGRATIONS_DIR, log: (m: string) => 
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  loadRootEnv(here);
   const db = createDb();
   migrate(db, MIGRATIONS_DIR, (m) => console.log(m))
     .then((done) => console.log(done.length ? `${done.length} migración(es) aplicada(s)` : "Base de datos al día"))
