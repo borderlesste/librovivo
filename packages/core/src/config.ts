@@ -6,6 +6,18 @@ import { z } from "zod";
  * Carga el .env de la raíz del monorepo (donde está pnpm-workspace.yaml) para scripts de consola y el trabajador.
  * Las variables ya definidas en el entorno tienen prioridad. Next.js lo carga desde next.config.ts.
  */
+/** Raíz del monorepo (donde está pnpm-workspace.yaml); web y trabajador resuelven rutas relativas desde aquí. */
+export function repoRoot(start = process.cwd()): string {
+  let dir = path.resolve(start);
+  for (let i = 0; i < 8; i++) {
+    if (existsSync(path.join(dir, "pnpm-workspace.yaml"))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(start);
+}
+
 export function loadRootEnv(start = process.cwd()): string | null {
   let dir = path.resolve(start);
   for (let i = 0; i < 8; i++) {
@@ -38,6 +50,11 @@ const int = (def: number) =>
 
 const schema = z.object({
   DATABASE_URL: z.string().default("postgres://postgres@localhost:5432/librovivo"),
+  // Conexiones máximas por proceso (web y trabajador abren su propio pool). Con el pooler de Supabase, usa 5.
+  DATABASE_POOL_MAX: int(10),
+  // Certificado raíz del servidor (Supabase: Database settings → SSL Configuration → Download certificate).
+  // Con él la conexión se cifra Y se verifica (equivale a sslmode=verify-full).
+  DATABASE_SSL_ROOT_CERT: z.string().optional().default(""),
   APP_BASE_URL: z.string().default("http://localhost:3000"),
 
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
@@ -101,7 +118,15 @@ export type AppConfig = z.infer<typeof schema>;
 let cached: AppConfig | undefined;
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
-  return schema.parse(env);
+  // Una línea vacía en .env (VAR=) significa «usar el valor por defecto», no un valor inválido.
+  const clean: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(env)) clean[k] = typeof v === "string" && v.trim() === "" ? undefined : typeof v === "string" ? v.trim() : v;
+  const parsed = schema.safeParse(clean);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Configuración no válida en .env → ${issues}`);
+  }
+  return parsed.data;
 }
 
 export function getConfig(): AppConfig {

@@ -18,6 +18,7 @@
     "typecheck": "pnpm -r typecheck",
     "e2e": "python tests/e2e/recorrido.py",
     "freeai:modelos": "pnpm --filter @libro-vivo/core exec tsx src/ai/freeai-cli.ts modelos",
-    "freeai:validar": "pnpm --filter @libro-vivo/core exec tsx src/ai/freeai-cli.ts validar"
+    "freeai:validar": "pnpm --filter @libro-vivo/core exec tsx src/ai/freeai-cli.ts validar",
+    "infra:verificar": "pnpm --filter @libro-vivo/core exec tsx src/infra-check.ts"
   }
 }

@@ -23,7 +23,28 @@ export async function migrate(db: Db, dir = MIGRATIONS_DIR, log: (m: string) => 
     log(`aplicada ${file}`);
     done.push(file);
   }
+  await hardenPublicSchema(db);
   return done;
+}
+
+/**
+ * Salvaguarda tras cada migración: ninguna tabla de public queda sin RLS ni con permisos para
+ * los roles de la API de Supabase (anon, authenticated), aunque una migración futura lo olvide.
+ */
+export async function hardenPublicSchema(db: Db): Promise<string[]> {
+  const open = (
+    await db.query<{ t: string }>(
+      `select c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`,
+    )
+  ).rows.map((r) => r.t);
+  for (const t of open) await db.query(`alter table public."${t.replace(/"/g, '""')}" enable row level security`);
+  const apiRoles = (await db.query<{ n: number }>("select count(*)::int as n from pg_roles where rolname in ('anon','authenticated')")).rows[0]?.n === 2;
+  if (apiRoles) {
+    await db.query("revoke all on all tables in schema public from anon, authenticated");
+    await db.query("revoke all on all sequences in schema public from anon, authenticated");
+  }
+  return open;
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

@@ -28,7 +28,7 @@ Fecha: 17-12-2026 · Rama: `main` · Sin despliegue, sin cuentas externas, sin c
 
 | Verificación | Resultado |
 |---|---|
-| `pnpm test` (Vitest, Postgres 16 real) | **67/67** pruebas: 23 de unidad, 36 de aceptación, 8 de FreeAI (políticas y validador con servidor simulado) |
+| `pnpm test` (Vitest, Postgres 16 real) | **76/76** pruebas: 23 de unidad, 36 de aceptación, 8 de FreeAI, 9 de Supabase (SSL, API de datos cerrada con roles anon/authenticated simulados, S3 con servidor simulado, configuración) |
 | `tsc` en core, web y trabajador | Sin errores |
 | `next build` (producción) | Correcto |
 | Recorrido en Chrome, 390×844 ([tests/e2e/recorrido.py](../tests/e2e/recorrido.py)) | Registro → muestras → ficha → lectura de 2 capítulos → traducción → explicar pasaje → pregunta con cita → abstención por spoiler → cita y regreso → actividad → anuncio (carga y sin inventario) → lector sin anuncios. **0 errores de consola** |
@@ -40,7 +40,7 @@ Pruebas de aceptación de la especificación cubiertas (archivos en `packages/co
 
 - **FreeAI real:** el validador no se pudo ejecutar contra freeai.com desde el entorno de desarrollo (sin salida de red); debe correrse en el equipo del dueño con su token. FreeAI no publica términos de servicio: la condición 2 sigue pendiente (bloqueo externo).
 - **Transcripción real:** solo existe el doble de demostración (devuelve una pregunta de ejemplo para los libros de muestra). Falta elegir y aprobar un proveedor.
-- **Almacenamiento S3/MinIO:** el adaptador está escrito pero no se ejecutó contra un servicio; las pruebas usan memoria y la demo usa carpeta local.
+- **Supabase (proyecto vtpxvmbpwmzllwqxctzp):** no está en la cuenta conectada a la sesión de desarrollo; base y Storage se probaron con Postgres local y un S3 simulado. Validación real: `pnpm infra:verificar` con los datos del proyecto ([SUPABASE.md](SUPABASE.md)).
 - **Cliente Android, AdMob y consentimiento UMP:** no compilados ni probados. Las capturas de Play siguen siendo maquetas.
 - **Revisión bilingüe** de traducciones y **revisión nativa** de los textos pt-BR (la interfaz pt-BR está parcialmente traducida; los mensajes de error del servidor están en español).
 - **Accesibilidad:** foco visible, etiquetas, roles y movimiento reducido implementados; falta auditoría con lector de pantalla y medición de contraste completa.

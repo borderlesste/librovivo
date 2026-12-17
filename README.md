@@ -22,7 +22,7 @@ docs            Informe de entrega, validación de FreeAI y notas para Google Pl
 ## Requisitos
 
 - Node.js 22.9 o superior y pnpm 10 (`corepack enable`).
-- Postgres 16 (propio o con `docker compose up -d`, que también crea la base `librovivo_test` y un MinIO opcional).
+- Postgres 16 (propio o con `docker compose up -d`, que también crea la base `librovivo_test` y un MinIO opcional), **o Supabase** para la base y el almacenamiento: ver [docs/SUPABASE.md](docs/SUPABASE.md). Las pruebas siempre usan un Postgres local.
 
 ## Puesta en marcha (Windows PowerShell; en macOS/Linux usa `cp` en lugar de `copy`)
 
@@ -32,6 +32,7 @@ pnpm install
 copy .env.example .env          # revisa DATABASE_URL
 docker compose up -d            # o usa tu Postgres
 pnpm db:migrate
+pnpm infra:verificar            # base, SSL, tablas cerradas a la API pública y almacenamiento
 pnpm dev                        # terminal 1 → http://localhost:3000
 pnpm worker                     # terminal 2 (procesa importaciones y traducciones)
 ```
@@ -43,7 +44,7 @@ Producción local: `pnpm build` y luego `pnpm start` + `pnpm worker`.
 ## Pruebas
 
 ```powershell
-pnpm test        # 67 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
+pnpm test        # 76 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
 pnpm typecheck
 pnpm e2e         # con la app y el trabajador en marcha; requiere: pip install playwright; python -m playwright install chromium
 ```
