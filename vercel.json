@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo \"El trabajador se instala dentro de su imagen\"",
+  "buildCommand": "node -e \"require('fs').mkdirSync('estado-trabajador',{recursive:true});require('fs').writeFileSync('estado-trabajador/index.html','Libro Vivo: trabajador')\"",
+  "outputDirectory": "estado-trabajador",
+  "daemons": {
+    "worker": {
+      "root": ".",
+      "entrypoint": "apps/worker/Dockerfile",
+      "instances": { "iad1": 1 },
+      "resources": { "requests": { "memory": "1Gi" } },
+      "terminationGracePeriodSeconds": 60
+    }
+  }
+}

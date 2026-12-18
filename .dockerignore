@@ -1,0 +1,15 @@
+**/node_modules
+**/.next
+.git
+.env
+.env.*
+!.env.example
+.data
+android
+apps/mobile/android
+apps/mobile/www
+_respaldo-paquete-likbro
+samples
+tests
+docs
+*.png

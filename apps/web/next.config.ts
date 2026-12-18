@@ -36,6 +36,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@libro-vivo/core"],
   serverExternalPackages: ["pg", "@aws-sdk/client-s3"],
   outputFileTracingRoot: path.join(here, "../.."),
+  // En Vercel, el servidor lee el certificado de Supabase con una ruta relativa a la raíz del repositorio
+  // (la encuentra por pnpm-workspace.yaml): ambos deben ir dentro de la función.
+  outputFileTracingIncludes: {
+    "/**": ["../../pnpm-workspace.yaml", "../../certs/prod-ca-2021.crt"],
+  },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
