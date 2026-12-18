@@ -88,6 +88,10 @@ export default function AccessPage() {
             </p>
           </form>
         </div>
+        <p className="legal-links small" style={{ marginTop: 16 }}>
+          <a href="/privacidad">{t("auth.privacy")}</a>
+          <a href="/eliminar-cuenta">{t("auth.deleteAccount")}</a>
+        </p>
       </main>
     </>
   );

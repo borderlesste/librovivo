@@ -1,4 +1,4 @@
-package com.nexovax.likbro;
+package com.nexovax.librovivo;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

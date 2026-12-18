@@ -116,6 +116,8 @@ export interface MessageDto {
   scope: "safe" | "unrestricted";
   viaVoice: boolean;
   simulated?: boolean;
+  /** La cuenta ya reportó esta respuesta de la IA. */
+  reported?: boolean;
   createdAt: string;
   citations: CitationDto[];
 }
@@ -130,8 +132,11 @@ async function messagesFor(q: Queryable, conversationId: string): Promise<Messag
       [rows.map((r) => r.id)],
     )
   ).rows;
+  const reported = (await q.query<{ message_id: string }>("select message_id from ai_reports where message_id = any($1)", [rows.map((r) => r.id)])).rows;
+  const reportedIds = new Set(reported.map((r) => r.message_id));
   return rows.map((r) => ({
     id: r.id,
+    reported: r.role === "assistant" ? reportedIds.has(r.id) : undefined,
     role: r.role,
     content: r.content,
     status: r.status,

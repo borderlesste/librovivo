@@ -58,7 +58,9 @@ export function AiConsentCard({ onAccepted, compact = false }: { onAccepted: () 
       <button className="btn btn-primary" onClick={accept} disabled={busy || !accepted || !age || !info}>
         Aceptar y continuar
       </button>
-      <span className="small muted">Si no aceptas, puedes seguir leyendo sin IA. Puedes retirar el consentimiento en Ajustes.</span>
+      <span className="small muted">
+        Si no aceptas, puedes seguir leyendo sin IA. Puedes retirar el consentimiento en Ajustes. Más detalles en la <a href="/privacidad">política de privacidad</a>.
+      </span>
     </section>
   );
 }

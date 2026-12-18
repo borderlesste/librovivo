@@ -8,6 +8,7 @@ import { useT } from "@/i18n";
 import { Header, Notice } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
 import { Icon } from "@/components/Icon";
+import { ReportAiButton } from "@/components/ReportAiButton";
 
 export default function ActivityPage() {
   const t = useT();
@@ -129,6 +130,11 @@ export default function ActivityPage() {
               {" "}
               <span className="badge neutral">{t("chat.simulated")}</span>
             </>
+          ) : null}
+          {act.id ? (
+            <div>
+              <ReportAiButton target="activity" id={act.id} reported={act.reported} />
+            </div>
           ) : null}
         </div>
         <h2 style={{ fontSize: "1.5rem" }}>{q.prompt}</h2>

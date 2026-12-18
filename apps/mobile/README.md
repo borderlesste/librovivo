@@ -1,6 +1,6 @@
 # Libro Vivo para Android (Capacitor)
 
-Cliente Android de Libro Vivo. Es un contenedor nativo que carga la app web (Next.js) desde `LV_APP_URL` y añade Firebase (Google Analytics con su configuración por defecto). Paquete: `com.nexovax.likbro`.
+Cliente Android de Libro Vivo. Es un contenedor nativo que carga la app web (Next.js) desde `LV_APP_URL` y añade Firebase (Google Analytics con su configuración por defecto). Paquete: `com.nexovax.librovivo`.
 
 ## Requisitos (en tu PC)
 
@@ -25,8 +25,8 @@ Para producción, `LV_APP_URL` debe ser la URL `https` donde publiques la web, y
 ## Firebase
 
 - `android/build.gradle`: plugin `com.google.gms:google-services:4.6.0`.
-- `android/app/build.gradle`: `firebase-bom:35.3.0` y `firebase-analytics`. El plugin se aplica solo si existe `app/google-services.json`; si falta, Gradle avisa y Firebase no se configura.
-- Ver eventos en tiempo real: `adb shell setprop debug.firebase.analytics.app com.nexovax.likbro` y abre **DebugView** en la consola de Firebase.
+- `android/app/build.gradle`: `firebase-bom:35.3.0`, `firebase-analytics` y `firebase-crashlytics` (plugin `firebase-crashlytics-gradle:3.0.8`). Crashlytics registra cierres inesperados del contenedor nativo; los errores dentro de la web no llegan ahí. El plugin se aplica solo si existe `app/google-services.json`; si falta, Gradle avisa y Firebase no se configura.
+- Ver eventos en tiempo real: `adb shell setprop debug.firebase.analytics.app com.nexovax.librovivo` y abre **DebugView** en la consola de Firebase.
 - Analytics recoge datos de uso y del dispositivo, incluido el identificador de publicidad (permiso `AD_ID`). Hay que declararlo en la sección **Seguridad de los datos** de Play Console (ver `docs/PLAY-STORE.md`). La app lo indica en Ajustes cuando se usa desde Android.
 
 ## Iconos y pantalla de inicio

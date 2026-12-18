@@ -281,6 +281,8 @@ export async function processPurgeJob(ctx: Ctx, job: Job): Promise<void> {
     await q.query("delete from reading_state where book_id = $1", [book.id]);
     await q.query("delete from passages where book_id = $1", [book.id]);
     await q.query("delete from chapters where book_id = $1", [book.id]);
+    // Reportes de IA sobre este libro: se quita la copia de la respuesta; queda motivo y fecha.
+    await q.query("update ai_reports set content = null, note = null where book_id = $1", [book.id]);
     const left = await one<{ n: number }>(
       q,
       `select (select count(*) from passages where book_id = $1) + (select count(*) from chapters where book_id = $1)

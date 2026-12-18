@@ -87,6 +87,12 @@ const schema = z.object({
 
   TRANSCRIPTION_PROVIDER: z.enum(["mock", "none"]).default("mock"),
 
+  // Política de privacidad y eliminación de cuenta (requisitos de Google Play).
+  /** Correo de contacto de privacidad que aparece en /privacidad y /eliminar-cuenta. Obligatorio antes de publicar. */
+  PRIVACY_CONTACT_EMAIL: z.string().default(""),
+  /** Fecha de la versión vigente de la política de privacidad (se muestra en /privacidad). */
+  PRIVACY_POLICY_DATE: z.string().default("2026-12-18"),
+
   // Publicidad: 'off' | 'mock'. Nunca hay anuncios reales en esta entrega.
   /**
    * off: sin anuncios · mock: banner simulado en la web · test: AdMob en Android con los IDs de prueba de Google

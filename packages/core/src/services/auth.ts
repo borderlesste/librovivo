@@ -53,7 +53,11 @@ export async function register(q: Queryable, emailIn: string, password: string):
 
 export async function login(q: Queryable, emailIn: string, password: string): Promise<{ account: Account; token: string; expiresAt: Date }> {
   const email = normalizeEmail(emailIn);
-  const row = await one<Account & { password_hash: string }>(q, "select * from accounts where email = $1", [email]);
+  const row = await one<Account & { password_hash: string }>(
+    q,
+    "select id, email, ui_locale, audience, password_hash from accounts where email = $1 and deleted_at is null",
+    [email],
+  );
   // Siempre se calcula un hash para no revelar si el correo existe.
   const ok = row ? await verifyPassword(String(password ?? ""), row.password_hash) : (await hashPassword("x"), false);
   if (!row || !ok) throw new AppError("unauthorized", "Correo o contraseña incorrectos.");
@@ -74,7 +78,7 @@ export async function accountFromSession(q: Queryable, token: string | undefined
   const row = await one<Account>(
     q,
     `select a.id, a.email, a.ui_locale, a.audience from sessions s join accounts a on a.id = s.account_id
-      where s.token_hash = $1 and s.expires_at > now()`,
+      where s.token_hash = $1 and s.expires_at > now() and a.deleted_at is null`,
     [sha256(token)],
   );
   return row ?? null;

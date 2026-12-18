@@ -5,6 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDate, useLocale, useT } from "@/i18n";
 import { Header, Notice } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
+import { DeleteAccountForm } from "@/components/DeleteAccountForm";
 import { adPrivacyOptionsRequired, isAndroidApp, showAdPrivacyOptions } from "@/lib/admob";
 
 interface Me {
@@ -34,6 +35,7 @@ export default function SettingsPage() {
     void adPrivacyOptionsRequired().then(setPrivacyOptions);
   }, []);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -241,6 +243,26 @@ export default function SettingsPage() {
               {t("settings.adsTest")}
             </p>
           ) : null}
+        </section>
+
+        <section id="privacidad" className="card stack" aria-labelledby="priv-title">
+          <h2 id="priv-title">{t("settings.privacy")}</h2>
+          <p style={{ margin: 0 }}>{t("settings.privacyBody")}</p>
+          <a className="btn btn-sm" href="/privacidad">
+            {t("settings.privacyPolicy")}
+          </a>
+        </section>
+
+        <section id="eliminar-cuenta" className="card stack" aria-labelledby="del-title">
+          <h2 id="del-title">{t("settings.deleteAccount")}</h2>
+          <p style={{ margin: 0 }}>{t("settings.deleteAccountBody")}</p>
+          {deleting ? (
+            <DeleteAccountForm mode="app" onCancel={() => setDeleting(false)} />
+          ) : (
+            <button className="btn btn-danger" onClick={() => setDeleting(true)}>
+              {t("settings.deleteAccount")}
+            </button>
+          )}
         </section>
       </main>
     </>

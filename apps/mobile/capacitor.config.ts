@@ -24,7 +24,7 @@ function appUrl(): string | undefined {
 const url = appUrl();
 
 const config: CapacitorConfig = {
-  appId: "com.nexovax.likbro",
+  appId: "com.nexovax.librovivo",
   appName: "Libro Vivo",
   // Página local de respaldo (sin conexión o sin LV_APP_URL).
   webDir: "www",

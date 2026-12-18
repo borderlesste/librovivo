@@ -7,6 +7,7 @@ import { fullyCovered } from "../reading/intervals";
 import { bookKind } from "./chat";
 import { isUuid, ownedBook, type Ctx } from "./context";
 import { readingState } from "./reading";
+import { isActivityReported } from "./reports";
 
 const MAX_QUESTIONS = 3;
 
@@ -41,6 +42,8 @@ export interface ActivityDto {
   message?: string;
   needsConsent?: boolean;
   simulated?: boolean;
+  /** La cuenta ya reportó esta actividad generada por IA. */
+  reported?: boolean;
   questions: Array<{ id: string; prompt: string; options: string[] }>;
   answers: Record<string, AnswerFeedback>;
   isLastChapter: boolean;
@@ -81,7 +84,7 @@ export async function getOrCreateActivity(ctx: Ctx, accountId: string, bookId: s
   const existing = await one<any>(ctx.db, "select * from activities where book_id = $1 and chapter_idx = $2 and account_id = $3", [book.id, chapterIdx, accountId]);
   if (existing) {
     const qs: ActivityQuestion[] = existing.questions;
-    return { ...base, id: existing.id, status: existing.status, questions: publicQuestions(qs), answers: await answersFor(ctx, existing.id, qs), message: existing.status === "unavailable" ? "No hay material suficiente para una actividad en este capítulo." : undefined };
+    return { ...base, id: existing.id, status: existing.status, questions: publicQuestions(qs), answers: await answersFor(ctx, existing.id, qs), reported: await isActivityReported(ctx.db, accountId, existing.id), message: existing.status === "unavailable" ? "No hay material suficiente para una actividad en este capítulo." : undefined };
   }
 
   const rs = await readingState(ctx.db, book);
@@ -129,7 +132,7 @@ export async function getOrCreateActivity(ctx: Ctx, accountId: string, bookId: s
     [accountId, book.id, chapterIdx, JSON.stringify(questions), uiLang],
   );
   await recordMetric("activity.created", 1, { simulated });
-  return { ...base, id: row!.id, status: "ready", simulated, questions: publicQuestions(row!.questions), answers: {} };
+  return { ...base, id: row!.id, status: "ready", simulated, reported: false, questions: publicQuestions(row!.questions), answers: {} };
 }
 
 /** Corrige una respuesta. La primera corrección liquida el cupo de la actividad. Idempotente por pregunta. */

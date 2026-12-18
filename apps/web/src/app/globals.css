@@ -246,3 +246,12 @@ dialog.sheet .sheet-body { padding: 20px; display: flex; flex-direction: column;
 .icon-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .bubble .cite-label { display: inline-flex; align-items: center; gap: 2px; }
 @media (prefers-reduced-motion: reduce) { .icon-btn { transition: none; } }
+
+/* Páginas públicas: política de privacidad y eliminación de cuenta */
+.legal h2 { margin-top: 28px; }
+.legal h3 { margin-top: 18px; font-size: 1.05rem; }
+.legal p, .legal li { line-height: 1.6; }
+.legal table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.legal th, .legal td { text-align: left; vertical-align: top; padding: 8px 6px; border-top: 1px solid var(--line); }
+.legal-links { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.report-reasons { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; }

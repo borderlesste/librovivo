@@ -23,6 +23,7 @@
     "freeai:probar": "pnpm --filter @libro-vivo/core run freeai:probar",
     "android:sync": "pnpm --filter @libro-vivo/mobile run sync",
     "android:open": "pnpm --filter @libro-vivo/mobile run open",
-    "android:iconos": "pnpm --filter @libro-vivo/mobile run iconos"
+    "android:iconos": "pnpm --filter @libro-vivo/mobile run iconos",
+    "reportes:ia": "pnpm --filter @libro-vivo/core run reportes:ia"
   }
 }

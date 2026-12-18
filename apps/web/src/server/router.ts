@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import {
   AppError,
+  account,
   activities,
   ads,
   auth,
@@ -14,6 +15,7 @@ import {
   library,
   quotaSummary,
   reading,
+  reports,
   translation,
   voice,
   type Account,
@@ -98,6 +100,26 @@ onPublic("POST", "/auth/logout", async () => {
   await auth.logout(getDb(), await sessionToken());
   (await cookies()).delete(SESSION_COOKIE);
   return json({ ok: true });
+});
+
+// ── Eliminar la cuenta (requisito de Google Play) ────────────────────────
+// Desde la app (sesión iniciada): vuelve a pedir la contraseña.
+on("DELETE", "/account", async (req, _p, acc) => {
+  rateLimit(`delete-account:${acc.id}`, 5);
+  const b = await body(req);
+  const r = await account.deleteAccount(ctx(), acc.id, { password: b.password, confirm: b.confirm });
+  (await cookies()).delete(SESSION_COOKIE);
+  return json(r);
+});
+// Desde la página web pública /eliminar-cuenta, sin la app: correo y contraseña.
+onPublic("POST", "/account/delete-request", async (req) => {
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0]!.trim() || "local";
+  rateLimit(`delete-request:${ip}`, 5);
+  const b = await body(req);
+  const r = await account.deleteAccountWithCredentials(ctx(), { email: b.email, password: b.password, confirm: b.confirm });
+  // Si quien lo pide tenía la sesión abierta en este navegador, se cierra también.
+  (await cookies()).delete(SESSION_COOKIE);
+  return json(r);
 });
 
 on("GET", "/auth/me", async (_req, _p, acc) => json({ account: { id: acc.id, email: acc.email, uiLocale: acc.ui_locale, audience: acc.audience } }));
@@ -281,6 +303,13 @@ on("PUT", "/ai/consent", async (req, _p, acc) => {
   return json(await consent.giveAiConsent(ctx(), acc.id, { accepted: b.accepted === true, ageConfirmed: b.ageConfirmed === true }));
 });
 on("DELETE", "/ai/consent", async (_req, _p, acc) => json(await consent.revokeAiConsent(ctx(), acc.id)));
+
+// ── Reportar respuestas de la IA (política de Google Play) ────────────────
+on("POST", "/ai/reports", async (req, _p, acc) => {
+  rateLimit(`ai-report:${acc.id}`, 20);
+  const b = await body(req);
+  return json(await reports.reportAiResponse(ctx(), acc.id, { target: b.target, id: b.id, reason: b.reason, note: b.note }), 201);
+});
 
 // ── Publicidad de prueba ──────────────────────────────────────────────────
 on("GET", "/ads/decision", async (_req, _p, acc) => json(await ads.adDecision(ctx(), acc.id)));

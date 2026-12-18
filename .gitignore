@@ -13,3 +13,7 @@ test-results/
 playwright-report/
 next-env.d.ts
 apps/mobile/admob.properties
+
+# Firebase (cada desarrollador usa el suyo)
+google-services.json
+_respaldo-paquete-likbro/

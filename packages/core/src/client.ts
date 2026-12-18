@@ -12,4 +12,5 @@ export type { ActivityDto, AnswerFeedback } from "./services/activities";
 export type { EstimateDto, TranslationDto } from "./services/translation";
 export type { AdDecision } from "./services/ads";
 export type { ConsentDto } from "./services/consent";
+export type { AiReportDto, AiReportReason } from "./services/reports";
 export type { QuotaSummary, QuotaItem, Resource } from "./quota/quota";

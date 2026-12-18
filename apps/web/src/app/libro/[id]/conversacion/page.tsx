@@ -8,6 +8,7 @@ import { formatDate, useLocale, useT } from "@/i18n";
 import { Header, Notice, Sheet } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
 import { Icon } from "@/components/Icon";
+import { ReportAiButton } from "@/components/ReportAiButton";
 
 const MAX_SECONDS = 30;
 
@@ -44,6 +45,7 @@ function Message({ m, bookId, t, sim }: { m: MessageDto; bookId: string; t: Retu
           </button>
         ) : null}
         {(m.simulated || sim) && m.status === "ok" ? <span className="badge neutral">{t("chat.simulated")}</span> : null}
+        <ReportAiButton target="chat_message" id={m.id} reported={m.reported} />
       </div>
     </div>
   );

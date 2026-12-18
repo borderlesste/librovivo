@@ -1,6 +1,6 @@
 import { one, type Db, type Queryable } from "../db";
 
-export type JobKind = "import" | "translate" | "purge";
+export type JobKind = "import" | "translate" | "purge" | "purge_account";
 
 export interface Job {
   id: string;
@@ -36,7 +36,7 @@ export async function requeue(q: Queryable, key: string): Promise<void> {
   );
 }
 
-export async function claimJob(db: Db, kinds: JobKind[] = ["import", "translate", "purge"]): Promise<Job | undefined> {
+export async function claimJob(db: Db, kinds: JobKind[] = ["import", "translate", "purge", "purge_account"]): Promise<Job | undefined> {
   // Recupera trabajos bloqueados por un trabajador que murió.
   await db.query(
     "update jobs set status = 'queued', locked_at = null, updated_at = now() where status = 'running' and locked_at < now() - interval '10 minutes'",

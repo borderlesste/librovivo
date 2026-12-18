@@ -31,7 +31,7 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
+    if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/") && !path.startsWith("/account/")) {
       window.location.href = "/acceso";
     }
     throw new ApiError(data?.error?.code ?? "error", data?.error?.message ?? "Algo salió mal.", res.status, data?.error?.details);

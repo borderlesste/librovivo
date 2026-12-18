@@ -14,6 +14,13 @@ function spark(cx: number, cy: number, r: number) {
 
 const ICONS = {
   back: <path d="M14.5 5.5 8 12l6.5 6.5" />,
+  /** Bandera: reportar una respuesta de la IA. */
+  flag: (
+    <>
+      <path d="M5.5 21V4" />
+      <path d="M5.5 4.5h11l-2.5 4 2.5 4h-11" />
+    </>
+  ),
   forward: <path d="M9.5 5.5 16 12l-6.5 6.5" />,
   listen: (
     <>
