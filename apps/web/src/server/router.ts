@@ -7,6 +7,7 @@ import {
   auth,
   books,
   chat,
+  consent,
   defaultCtx,
   getConfig,
   getDb,
@@ -269,6 +270,14 @@ on("DELETE", "/books/:id/glossary", async (req, p, acc) => {
   await translation.deleteGlossary(ctx(), acc.id, p.id!, String(b.lang), String(b.source));
   return json({ ok: true });
 });
+
+// ── Consentimiento de IA para libros propios (sección 8 revisada) ─────────
+on("GET", "/ai/consent", async (_req, _p, acc) => json(await consent.getAiConsent(ctx(), acc.id)));
+on("PUT", "/ai/consent", async (req, _p, acc) => {
+  const b = await body(req);
+  return json(await consent.giveAiConsent(ctx(), acc.id, { accepted: b.accepted === true, ageConfirmed: b.ageConfirmed === true }));
+});
+on("DELETE", "/ai/consent", async (_req, _p, acc) => json(await consent.revokeAiConsent(ctx(), acc.id)));
 
 // ── Publicidad de prueba ──────────────────────────────────────────────────
 on("GET", "/ads/decision", async (_req, _p, acc) => json(await ads.adDecision(ctx(), acc.id)));

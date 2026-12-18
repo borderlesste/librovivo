@@ -17,10 +17,11 @@ import type {
  * - No hay términos de servicio publicados; el uso comercial no está tratado.
  * - El proveedor gratuito que responde recibe el contenido enviado; algunos pueden entrenar con él.
  * - Las rutas automáticas eligen un modelo con capacidad y cambian a otro cuando se agota.
- * - Límite anunciado: hasta 100 solicitudes por minuto por cuenta. La disponibilidad de modelos cambia.
- * - "Do not paste secrets"; no está pensado para menores de 13 años.
- * Por eso: URL fija, modelo explícito, cero rutas automáticas, verificación del modelo en cada respuesta,
- * sin reintentar con otro modelo ni con otro servicio, y nunca datos de cuenta ni secretos en las solicitudes.
+ * - Límite anunciado: hasta 100 solicitudes por minuto por cuenta. "Do not paste secrets"; no para menores de 13.
+ * Prueba con el token del proyecto (17-12-2026): la API rechaza los modelos con nombre («is not on the free list.
+ * Use auto/coding:free»), así que la sección 8 revisada permite la ruta automática con FREEAI_ALLOW_AUTO_ROUTE=true.
+ * Se mantiene: URL fija, sin pasar a otro servicio, sin datos de cuenta ni secretos en las solicitudes,
+ * y registro (agregado) del modelo que respondió cada vez.
  */
 
 /** URL base fija (sección 8). No se acepta otra desde configuración. */
@@ -40,14 +41,14 @@ export function isAutoRoute(model: string): boolean {
   return m.split(/[/:@]/).some((seg) => seg === "auto" || seg.endsWith("-auto") || seg.startsWith("auto-"));
 }
 
-export function assertAllowedModel(model: string | undefined): string {
+export function assertAllowedModel(model: string | undefined, opts: { allowAutoRoute?: boolean } = {}): string {
   if (!model || !model.trim()) {
     throw new AppError("ai_unavailable", "FREEAI_TEXT_MODEL es obligatorio: elige un modelo de texto multilingüe explícito del catálogo de FreeAI.");
   }
-  if (isAutoRoute(model)) {
+  if (isAutoRoute(model) && !opts.allowAutoRoute) {
     throw new AppError(
       "ai_unavailable",
-      `El modelo «${model}» es una ruta automática de FreeAI (puede cambiar de modelo y de proveedor). Fija un modelo explícito en FREEAI_TEXT_MODEL.`,
+      `El modelo «${model}» es una ruta automática de FreeAI (cambia de modelo y de proveedor). Para permitirla según la sección 8 revisada, define FREEAI_ALLOW_AUTO_ROUTE=true.`,
     );
   }
   if (model.length > 200 || /\s/.test(model)) throw new AppError("ai_unavailable", "FREEAI_TEXT_MODEL no es un identificador válido.");
@@ -61,6 +62,8 @@ export interface FreeAiOptions {
   maxConcurrency: number;
   maxRequestsPerMinute: number;
   maxRetries: number;
+  /** Permite rutas automáticas (sección 8 revisada). */
+  allowAutoRoute?: boolean;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -137,12 +140,15 @@ export class FreeAiText implements TextAI {
   readonly name = "freeai";
   readonly simulated = false;
   readonly model: string;
+  /** "auto": FreeAI elige y cambia el modelo; "fixed": se exige el modelo configurado en cada respuesta. */
+  readonly routing: "auto" | "fixed";
   private readonly limiter: Limiter;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(private readonly opts: FreeAiOptions) {
-    this.model = assertAllowedModel(opts.model);
+    this.model = assertAllowedModel(opts.model, { allowAutoRoute: opts.allowAutoRoute });
+    this.routing = isAutoRoute(this.model) ? "auto" : "fixed";
     if (!opts.apiKey) throw new AppError("ai_unavailable", "Falta FREEAI_API_KEY en los secretos del servidor.");
     const rpm = Math.max(1, Math.min(opts.maxRequestsPerMinute, FREEAI_ANNOUNCED_RPM - 1));
     this.limiter = new Limiter(Math.max(1, opts.maxConcurrency), rpm);
@@ -190,8 +196,10 @@ export class FreeAiText implements TextAI {
           throw new AppError("ai_invalid_output", "FreeAI devolvió una respuesta que no es JSON.");
         });
         const observed = String(json?.model ?? "");
-        if (observed !== this.model) {
-          // Modelo observado solo como etiqueta corta agregada; nunca contenido.
+        if (this.routing === "auto") {
+          // Ruta automática: el modelo puede variar; se registra cuál respondió (etiqueta corta, nunca contenido).
+          await recordMetric("ai.auto_route_model", 1, { op, provider: "freeai", model: observed || "(ninguno)" });
+        } else if (observed !== this.model) {
           await recordMetric("ai.model_mismatch", 1, { op, provider: "freeai", model: observed || "(ninguno)" });
           if (!opts.allowModelMismatch) throw new AppError("ai_provider_error", "La respuesta no proviene del modelo autorizado; no se usa.");
         }

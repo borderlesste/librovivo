@@ -1,4 +1,4 @@
-import { abstainText, resolveTextAi, type AiPassage, type BookKind } from "../ai";
+import { abstainText, resolveForBook, type AiPassage, type BookKind } from "../ai";
 import { guessQuestionLang } from "../ai/text";
 import { one, type Queryable } from "../db";
 import { AppError } from "../errors";
@@ -173,7 +173,7 @@ export interface ConversationDto {
   spoilersAllowed: boolean;
   messages: MessageDto[];
   suggestions: string[];
-  ai: { available: boolean; simulated: boolean; provider?: string; message?: string };
+  ai: { available: boolean; simulated: boolean; provider?: string; message?: string; needsConsent?: boolean };
   quota: { questions: number; voiceQuestions: number; resetAt: string };
 }
 
@@ -181,14 +181,16 @@ export async function getConversation(ctx: Ctx, accountId: string, bookId: strin
   const book = await ownedBook(ctx.db, accountId, bookId, { requireReady: true });
   const conv = await ensureConversation(ctx.db, accountId, book.id);
   const rs = await readingState(ctx.db, book);
-  const ai = resolveTextAi(book);
+  const ai = await resolveForBook(ctx.db, book);
   const quota = await quotaSummary(ctx.db, accountId, ctx.now?.());
   return {
     bookId: book.id,
     spoilersAllowed: conv.spoilers_allowed,
     messages: await messagesFor(ctx.db, conv.id),
     suggestions: await suggestions(ctx.db, book, rs.intervals, conv.spoilers_allowed, uiLang),
-    ai: ai.ok ? { available: true, simulated: ai.ai.simulated, provider: ai.ai.name } : { available: false, simulated: false, message: ai.message },
+    ai: ai.ok
+      ? { available: true, simulated: ai.ai.simulated, provider: ai.ai.name }
+      : { available: false, simulated: false, message: ai.message, needsConsent: ai.reason === "needs_consent" },
     quota: { questions: quota.items.questions.remaining, voiceQuestions: quota.items.voice_questions.remaining, resetAt: quota.resetAt },
   };
 }
@@ -220,8 +222,8 @@ export async function ask(ctx: Ctx, accountId: string, bookId: string, input: As
   const prev = await one<{ id: string }>(ctx.db, "select id from messages where conversation_id = $1 and request_key = $2 and role = 'assistant'", [conv.id, input.requestKey]);
   if (prev) return (await messagesFor(ctx.db, conv.id)).find((m) => m.id === prev.id)!;
 
-  const ai = resolveTextAi(book);
-  if (!ai.ok) throw new AppError("ai_unavailable", ai.message);
+  const ai = await resolveForBook(ctx.db, book);
+  if (!ai.ok) throw new AppError(ai.reason === "needs_consent" ? "ai_consent_required" : "ai_unavailable", ai.message);
 
   const rs = await readingState(ctx.db, book);
   const resumeOffset = rs.resume_anchor

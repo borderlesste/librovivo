@@ -76,11 +76,12 @@ const schema = z.object({
   FREEAI_MAX_CONCURRENCY: int(2),
   FREEAI_MAX_REQUESTS_PER_MINUTE: int(40),
   FREEAI_MAX_RETRIES: int(2),
-  // Condiciones de la sección 8 para libros reales. FreeAI no publica términos de servicio:
-  // anota aquí la fecha (AAAA-MM-DD) y referencia de la confirmación ESCRITA obtenida de FreeAI y del proveedor efectivo.
-  FREEAI_TERMS_CONFIRMED: z.string().optional().default(""),
-  // true solo tras comprobar en freeai.com/models que el modelo elegido no tiene la marca «May train on prompts».
-  FREEAI_MODEL_NO_TRAINING_CONFIRMED: bool,
+  // Sección 8 (revisada 17-12-2026): se permite la ruta automática de FreeAI (p. ej. auto/coding:free),
+  // que elige el modelo y lo cambia según capacidad. Debe activarse de forma explícita.
+  FREEAI_ALLOW_AUTO_ROUTE: bool,
+  // Versión del aviso de IA que acepta cada usuario antes de usar la IA con sus propios libros.
+  // Si cambias el texto del aviso, cambia la versión: se volverá a pedir el consentimiento.
+  AI_CONSENT_VERSION: z.string().default("2026-12-17"),
 
   TRANSCRIPTION_PROVIDER: z.enum(["mock", "none"]).default("mock"),
 

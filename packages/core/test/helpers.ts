@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll } from "vitest";
 import type { TextAI, AnswerRequest, ActivityRequest, TranslateRequest } from "../src/ai/types";
 import { contentTokens } from "../src/ai/text";
+import { getConfig } from "../src/config";
 import { getDb } from "../src/db";
 import { drainJobs } from "../src/jobs/run";
 import { setMetricSink } from "../src/metrics";
@@ -24,9 +25,13 @@ afterAll(async () => {
   // El pool global se comparte entre pruebas del mismo archivo.
 });
 
-export async function newAccount(ctx: Ctx, opts: { adult?: boolean } = {}) {
+export async function newAccount(ctx: Ctx, opts: { adult?: boolean; noAiConsent?: boolean } = {}) {
   const acc = await register(ctx.db, `lector-${randomUUID()}@prueba.test`, "contraseña-segura");
   if (opts.adult) await ctx.db.query("update accounts set audience = 'adult' where id = $1", [acc.id]);
+  // Por defecto las cuentas de prueba ya aceptaron el aviso de IA (sección 8 revisada).
+  if (!opts.noAiConsent) {
+    await ctx.db.query("update accounts set ai_consent_at = now(), ai_consent_version = $2, ai_consent_age_confirmed = true where id = $1", [acc.id, getConfig().AI_CONSENT_VERSION]);
+  }
   return acc;
 }
 

@@ -1,4 +1,4 @@
-import { resolveTextAi, type ActivityQuestion } from "../ai";
+import { resolveForBook, type ActivityQuestion } from "../ai";
 import { one } from "../db";
 import { AppError } from "../errors";
 import { recordMetric } from "../metrics";
@@ -17,6 +17,7 @@ export interface ActivityDto {
   chapterTitle: string;
   status: "ready" | "unavailable";
   message?: string;
+  needsConsent?: boolean;
   simulated?: boolean;
   questions: Array<{ id: string; prompt: string; options: string[] }>;
   answers: Record<string, AnswerFeedback>;
@@ -65,8 +66,8 @@ export async function getOrCreateActivity(ctx: Ctx, accountId: string, bookId: s
   if (!fullyCovered(rs.intervals, ch.start_offset, ch.end_offset)) {
     throw new AppError("not_ready", "La actividad se ofrece después de leer el capítulo completo.");
   }
-  const ai = resolveTextAi(book);
-  if (!ai.ok) return { ...base, id: null, status: "unavailable", message: ai.message, questions: [], answers: {} };
+  const ai = await resolveForBook(ctx.db, book);
+  if (!ai.ok) return { ...base, id: null, status: "unavailable", message: ai.message, needsConsent: ai.reason === "needs_consent", questions: [], answers: {} };
 
   const reservation = await reserveQuota(ctx.db, accountId, "activities", 1, `act:${book.id}:${chapterIdx}`, { now: ctx.now?.() });
   let questions: ActivityQuestion[];

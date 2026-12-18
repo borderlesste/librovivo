@@ -6,6 +6,7 @@ import type { ActivityDto, AnswerFeedback } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
 import { useT } from "@/i18n";
 import { Header, Notice } from "@/components/ui";
+import { AiConsentCard } from "@/components/AiConsentCard";
 
 export default function ActivityPage() {
   const t = useT();
@@ -18,6 +19,7 @@ export default function ActivityPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     (async () => {
       try {
@@ -31,7 +33,7 @@ export default function ActivityPage() {
         setError(err instanceof ApiError ? err.message : t("common.error"));
       }
     })();
-  }, [id, chapter, t]);
+  }, [id, chapter, t, reloadKey]);
 
   async function choose(qid: string, choice: number) {
     if (!act?.id || answers[qid]) return;
@@ -83,7 +85,11 @@ export default function ActivityPage() {
         <Header back={`/libro/${id}/leer`} />
         <main id="contenido" className="page stack">
           <h1 style={{ fontSize: "1.7rem" }}>{t("act.title")}</h1>
-          <Notice>{act.message ?? "No hay material suficiente para una actividad."}</Notice>
+          {act.needsConsent ? (
+            <AiConsentCard onAccepted={() => setReloadKey((k) => k + 1)} />
+          ) : (
+            <Notice>{act.message ?? "No hay material suficiente para una actividad."}</Notice>
+          )}
           <Link className="btn btn-primary" href={nextHref}>
             {t("act.keepReading")}
           </Link>

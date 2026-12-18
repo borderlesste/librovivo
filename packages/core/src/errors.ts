@@ -15,6 +15,7 @@ export type ErrorCode =
   | "too_many_files"
   | "too_much_text"
   | "ai_unavailable"
+  | "ai_consent_required"
   | "ai_invalid_output"
   | "ai_provider_error"
   | "pair_unsupported"
@@ -39,6 +40,7 @@ function statusFor(code: ErrorCode): number {
     case "unauthorized":
       return 401;
     case "forbidden":
+    case "ai_consent_required":
       return 403;
     case "not_found":
       return 404;

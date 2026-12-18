@@ -1,5 +1,5 @@
 import { getConfig, translationPairs } from "../config";
-import { resolveTextAi } from "../ai";
+import { resolveForBook } from "../ai";
 import { wordCount } from "../ai/text";
 import { checkTranslation } from "../ai/validate";
 import { one } from "../db";
@@ -41,6 +41,7 @@ export interface EstimateDto {
   paragraphCount: number;
   existing: null | { id: string; status: string };
   aiAvailable: boolean;
+  aiNeedsConsent?: boolean;
   aiProvider?: string;
   aiMessage?: string;
 }
@@ -80,7 +81,7 @@ export async function estimateTranslation(
        and range_start_idx = $6 and range_end_idx = $7 and status <> 'cancelled'`,
     [accountId, book.id, chapterIdx, targetLang, getConfig().TRANSLATION_VERSION, r.start, r.end],
   );
-  const ai = resolveTextAi(book);
+  const ai = await resolveForBook(ctx.db, book);
   return {
     chapterIdx,
     sourceLang: book.language,
@@ -94,6 +95,7 @@ export async function estimateTranslation(
     paragraphCount: ps.length,
     existing: existing ?? null,
     aiAvailable: ai.ok,
+    aiNeedsConsent: !ai.ok && ai.reason === "needs_consent",
     aiProvider: ai.ok ? ai.ai.name : undefined,
     aiMessage: ai.ok ? undefined : ai.message,
   };
@@ -141,8 +143,8 @@ export async function requestTranslation(
   if (!pairSupported(book.language, input.targetLang)) {
     throw new AppError("pair_unsupported", "Esta combinación de idiomas todavía no está disponible. Puedes leer el original.");
   }
-  const ai = resolveTextAi(book);
-  if (!ai.ok) throw new AppError("ai_unavailable", ai.message);
+  const ai = await resolveForBook(ctx.db, book);
+  if (!ai.ok) throw new AppError(ai.reason === "needs_consent" ? "ai_consent_required" : "ai_unavailable", ai.message);
   const ps = await chapterPassages(ctx, book.id, input.chapterIdx);
   if (ps.length === 0) throw new AppError("not_found", "Capítulo no encontrado");
   const r = clampRange(input.range, ps.length);
@@ -221,7 +223,8 @@ export async function processTranslateJob(ctx: Ctx, job: Job): Promise<void> {
     await completeJob(ctx.db, job.id);
     return;
   }
-  const ai = resolveTextAi(book);
+  // Se vuelve a comprobar al procesar: si el usuario retiró el consentimiento, no se envía nada.
+  const ai = await resolveForBook(ctx.db, book);
   if (!ai.ok) {
     await ctx.db.query("update translations set status = 'error', error_message = $2, updated_at = now() where id = $1", [t.id, ai.message]);
     if (t.reservation_id) await releaseQuota(ctx.db, t.reservation_id);

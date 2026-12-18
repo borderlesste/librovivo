@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { CategoryDto, LibraryDto, QuotaSummary, Resource } from "@libro-vivo/core/client";
+import type { CategoryDto, ConsentDto, LibraryDto, QuotaSummary, Resource } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, useLocale, useT } from "@/i18n";
 import { Header, Notice } from "@/components/ui";
+import { AiConsentCard } from "@/components/AiConsentCard";
 
 interface Me {
   account: { email: string; adPrivacy: "unknown" | "non_personalized" | "declined"; audience: "unknown" | "adult" | "minor" };
@@ -18,11 +19,13 @@ export default function SettingsPage() {
   const [quota, setQuota] = useState<QuotaSummary | null>(null);
   const [cats, setCats] = useState<CategoryDto[]>([]);
   const [newCat, setNewCat] = useState("");
+  const [aiConsent, setAiConsent] = useState<ConsentDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [m, lib] = await Promise.all([api<Me>("/auth/me"), api<LibraryDto>("/library")]);
+      const [m, lib, c] = await Promise.all([api<Me>("/auth/me"), api<LibraryDto>("/library"), api<ConsentDto>("/ai/consent")]);
+      setAiConsent(c);
       setMe(m);
       setQuota(lib.quota);
       setCats(lib.categories.filter((c) => c.own));
@@ -139,6 +142,32 @@ export default function SettingsPage() {
             </button>
           </form>
         </section>
+
+        {aiConsent?.required ? (
+          aiConsent.given ? (
+            <section id="ia" className="card stack" aria-labelledby="ia-title">
+              <h2 id="ia-title">IA en tus libros</h2>
+              <p style={{ margin: 0 }}>
+                Activa desde el {new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(aiConsent.givenAt!))}. Los fragmentos necesarios se envían a FreeAI
+                {aiConsent.routing === "auto" ? ", que elige automáticamente el modelo que responde" : ""}.
+              </p>
+              <button
+                className="btn btn-danger"
+                onClick={() => {
+                  if (window.confirm("Desde ahora no se enviará nada de tus libros a FreeAI. Tus lecturas, respuestas y traducciones guardadas se conservan.")) {
+                    void run(() => api("/ai/consent", { method: "DELETE" }));
+                  }
+                }}
+              >
+                Retirar consentimiento
+              </button>
+            </section>
+          ) : (
+            <div id="ia">
+              <AiConsentCard onAccepted={() => void load()} />
+            </div>
+          )
+        ) : null}
 
         <section id="anuncios" className="card stack" aria-labelledby="ads-title">
           <h2 id="ads-title">{t("settings.ads")}</h2>

@@ -31,6 +31,7 @@ export interface ValidationReport {
   date: string;
   baseUrl: string;
   requestedModel: string;
+  routing: "auto" | "fixed";
   calls: CallLog[];
   checks: CheckResult[];
   observedModels: string[];
@@ -117,6 +118,7 @@ export async function runFreeAiValidation(opts: {
   maxConcurrency?: number;
   maxRequestsPerMinute?: number;
   loadRequests?: number;
+  allowAutoRoute?: boolean;
   sleep?: (ms: number) => Promise<void>;
 }): Promise<ValidationReport> {
   const calls: CallLog[] = [];
@@ -128,23 +130,36 @@ export async function runFreeAiValidation(opts: {
     maxConcurrency: opts.maxConcurrency ?? 2,
     maxRequestsPerMinute: opts.maxRequestsPerMinute ?? 30,
     maxRetries: 2,
+    allowAutoRoute: opts.allowAutoRoute,
     fetchImpl,
     sleep: opts.sleep,
   });
+  const auto = ai.routing === "auto";
   const ISLA = SAMPLES["isla-faros"]!;
   const HUERTO = SAMPLES["primer-huerto"]!;
   const checks: CheckResult[] = [];
 
   // 0) Sondeo: ¿la respuesta declara el modelo y es el solicitado?
   const probe = await timed(() => ai.chat("Responde solo con la palabra: listo", "Di «listo».", "probe", { allowModelMismatch: true }));
-  checks.push({
-    id: "modelo",
-    title: "El proveedor responde y declara el modelo solicitado",
-    ok: !probe.error && probe.value!.model === opts.model,
-    critical: true,
-    detail: probe.error ? errText(probe.error) : probe.value!.model === opts.model ? `modelo declarado: ${probe.value!.model}` : `solicitado ${opts.model}, declarado «${probe.value!.model || "(ninguno)"}»`,
-    latencyMs: probe.ms,
-  });
+  checks.push(
+    auto
+      ? {
+          id: "modelo",
+          title: "El proveedor responde por la ruta automática",
+          ok: !probe.error,
+          critical: true,
+          detail: probe.error ? errText(probe.error) : `respondió el modelo «${probe.value!.model || "(no declarado)"}» (ruta automática: puede variar)`,
+          latencyMs: probe.ms,
+        }
+      : {
+          id: "modelo",
+          title: "El proveedor responde y declara el modelo solicitado",
+          ok: !probe.error && probe.value!.model === opts.model,
+          critical: true,
+          detail: probe.error ? errText(probe.error) : probe.value!.model === opts.model ? `modelo declarado: ${probe.value!.model}` : `solicitado ${opts.model}, declarado «${probe.value!.model || "(ninguno)"}»`,
+          latencyMs: probe.ms,
+        },
+  );
 
   // 1) Traducciones EN→ES y PT-BR→ES (cifras, párrafos y nombres).
   checks.push(await translationCheck(ai, "tr-en-es-c2", ISLA, 1, "en", "es"));
@@ -230,13 +245,15 @@ export async function runFreeAiValidation(opts: {
     date: new Date().toISOString(),
     baseUrl: FREEAI_BASE_URL,
     requestedModel: opts.model,
+    routing: auto ? "auto" : "fixed",
     calls,
     checks,
     observedModels: observed,
     modelFieldReturned: ok200.some((c) => c.observedModel !== null),
     pinned,
     latency: { p50: pct(0.5), p95: pct(0.95), max: lat.at(-1) ?? 0 },
-    passed: pinned && checks.filter((c) => c.critical).every((c) => c.ok),
+    // Con ruta automática (sección 8 revisada) no se exige modelo fijo; sí que todas las comprobaciones críticas pasen.
+    passed: (auto || pinned) && checks.filter((c) => c.critical).every((c) => c.ok),
   };
 }
 
@@ -250,10 +267,10 @@ export function renderReport(r: ValidationReport): string {
     "Generado por `pnpm freeai:validar`. Solo se enviaron los textos ficticios de demostración (*La isla de los faros*, *Tu primer huerto*). Este informe no contiene la clave.",
     "",
     `- URL base: \`${r.baseUrl}\``,
-    `- Modelo solicitado: \`${r.requestedModel}\``,
-    `- Modelos declarados en las respuestas: ${r.observedModels.map((m) => `\`${m}\``).join(", ") || "—"}`,
+    `- Modelo solicitado: \`${r.requestedModel}\` (${r.routing === "auto" ? "ruta automática: FreeAI elige y puede cambiar el modelo" : "modelo fijo"})`,
+    `- Modelos que respondieron: ${r.observedModels.map((m) => `\`${m}\``).join(", ") || "—"}`,
     `- ¿La API devuelve el campo \`model\`?: ${r.modelFieldReturned ? "sí" : "no"}`,
-    `- ¿Modelo fijado en todas las respuestas correctas?: ${r.pinned ? "sí" : "**no**"}`,
+    r.routing === "auto" ? "- Modelo fijado: no aplica (sección 8 revisada permite la ruta automática)" : `- ¿Modelo fijado en todas las respuestas correctas?: ${r.pinned ? "sí" : "**no**"}`,
     `- Solicitudes: ${r.calls.length} (${statusCounts || "—"}); latencia p50 ${r.latency.p50} ms · p95 ${r.latency.p95} ms · máx ${r.latency.max} ms`,
     `- Resultado técnico: ${r.passed ? "**APROBADO**" : "**NO APROBADO**"}`,
     "",
@@ -272,10 +289,11 @@ export function renderReport(r: ValidationReport): string {
     lines.push("");
   }
   lines.push(
-    "## Lo que este informe NO resuelve",
+    "## Riesgos que este informe no elimina (aceptados en la sección 8 revisada)",
     "",
-    "- La condición 2 de la sección 8 (términos por escrito de FreeAI y del proveedor efectivo para uso comercial en una app gratuita con anuncios, retención, borrado y entrenamiento). FreeAI no publica términos de servicio.",
-    "- Aunque todo salga aprobado, `AI_REAL_BOOKS_ENABLED` debe seguir en `false` hasta contar con esa confirmación (`FREEAI_TERMS_CONFIRMED`) y con `FREEAI_MODEL_NO_TRAINING_CONFIRMED=true`.",
+    "- FreeAI no publica términos de servicio; el uso comercial no está tratado por escrito.",
+    "- Con la ruta automática, el modelo que responde puede cambiar y puede ser uno que entrena con lo que recibe. Por eso cada usuario acepta un aviso antes de usar la IA con sus libros, y puede retirarlo.",
+    "- La calidad puede variar entre modelos: conviene repetir esta validación de vez en cuando y revisar las muestras.",
     "- 100 solicitudes/min es un límite anunciado, no capacidad garantizada.",
     "",
   );

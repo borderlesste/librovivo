@@ -46,10 +46,27 @@ function fakeFreeAi(opts: { model?: (n: number) => string | undefined; failFirst
 }
 
 describe("FreeAI: políticas publicadas aplicadas en el código", () => {
-  it("rechaza todas las rutas automáticas del catálogo y acepta modelos explícitos", () => {
+  it("detecta las rutas automáticas; solo se admiten con FREEAI_ALLOW_AUTO_ROUTE", () => {
     for (const m of ["auto/coding:free", "auto:free", "auto", "kilo-auto/free", "openrouter/free", "openrouter/auto", "AUTO/fast", ""]) expect(isAutoRoute(m)).toBe(true);
     for (const m of ["qwen/qwen3-vl-plus:free", "deepseek/deepseek-v3.2", "Qwen/Qwen3.5-397B-A17B", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "mistral"]) expect(isAutoRoute(m)).toBe(false);
-    expect(() => assertAllowedModel("auto/coding:free")).toThrow(/ruta automática/);
+    expect(() => assertAllowedModel("auto/coding:free")).toThrow(/FREEAI_ALLOW_AUTO_ROUTE/);
+    expect(assertAllowedModel("auto/coding:free", { allowAutoRoute: true })).toBe("auto/coding:free");
+  });
+
+  it("ruta automática: acepta el modelo que FreeAI elija y lo registra", async () => {
+    const ai = new FreeAiText({
+      apiKey: "fai_clave_de_prueba_123",
+      model: "auto/coding:free",
+      allowAutoRoute: true,
+      timeoutMs: 1000,
+      maxConcurrency: 1,
+      maxRequestsPerMinute: 10,
+      maxRetries: 0,
+      fetchImpl: (async () => new Response(JSON.stringify({ model: "qwen/qwen3-coder:free", choices: [{ message: { content: "listo" } }] }), { status: 200 })) as any,
+    });
+    expect(ai.routing).toBe("auto");
+    expect(await ai.chat("s", "u", "t")).toEqual({ content: "listo", model: "qwen/qwen3-coder:free" });
+    expect(metrics.some((m) => m.name === "ai.auto_route_model" && m.tags.model === "qwen/qwen3-coder:free")).toBe(true);
   });
 
   it("el tope por minuto nunca supera el límite anunciado de 100 por cuenta", async () => {
@@ -107,22 +124,22 @@ describe("FreeAI: políticas publicadas aplicadas en el código", () => {
     expect(JSON.stringify(err)).not.toContain("SECRETO");
   });
 
-  it("libros reales: ni con el interruptor activo se usan sin términos confirmados ni modelo sin entrenamiento", () => {
-    const base = { AI_TEXT_PROVIDER: "freeai", AI_REAL_BOOKS_ENABLED: "true", FREEAI_API_KEY: "fai_clave_de_prueba_123", FREEAI_TEXT_MODEL: MODEL };
-    const c1 = loadConfig({ ...base });
-    expect(realBooksBlockers(c1)).toHaveLength(2);
-    expect(resolveTextAi({ is_sample: false }, c1).ok).toBe(false);
-    // El material sintético sí puede usar FreeAI para validar.
-    const sample = resolveTextAi({ is_sample: true }, c1);
-    expect(sample.ok && sample.ai.name).toBe("freeai");
-    const c2 = loadConfig({ ...base, FREEAI_TERMS_CONFIRMED: "2027-01-10 correo de FreeAI y del proveedor", FREEAI_MODEL_NO_TRAINING_CONFIRMED: "true" });
-    expect(realBooksBlockers(c2)).toEqual([]);
-    const real = resolveTextAi({ is_sample: false }, c2);
-    expect(real.ok && real.ai.name).toBe("freeai");
-    // Ruta automática: mal configurado, sin respaldo en otro proveedor.
-    const c3 = loadConfig({ ...base, FREEAI_TEXT_MODEL: "auto/coding:free" });
-    const r3 = resolveTextAi({ is_sample: true }, c3);
-    expect(r3.ok).toBe(false);
+  it("libros reales (sección 8 revisada): interruptor + proveedor + consentimiento de la cuenta", () => {
+    const base = { AI_TEXT_PROVIDER: "freeai", FREEAI_API_KEY: "fai_clave_de_prueba_123", FREEAI_TEXT_MODEL: "auto/coding:free", FREEAI_ALLOW_AUTO_ROUTE: "true" };
+    const off = loadConfig({ ...base });
+    expect(realBooksBlockers(off)).toEqual(["AI_REAL_BOOKS_ENABLED está desactivado"]);
+    expect(resolveTextAi({ is_sample: false }, off, { consented: true }).ok).toBe(false);
+    const on = loadConfig({ ...base, AI_REAL_BOOKS_ENABLED: "true" });
+    expect(realBooksBlockers(on)).toEqual([]);
+    const noConsent = resolveTextAi({ is_sample: false }, on, { consented: false });
+    expect(!noConsent.ok && noConsent.reason).toBe("needs_consent");
+    const ok = resolveTextAi({ is_sample: false }, on, { consented: true });
+    expect(ok.ok && ok.ai.name).toBe("freeai");
+    expect(ok.ok && (ok.ai as FreeAiText).routing).toBe("auto");
+    // Los libros de muestra no requieren consentimiento.
+    expect(resolveTextAi({ is_sample: true }, on).ok).toBe(true);
+    // Ruta automática sin permiso explícito: mal configurado, sin respaldo en otro proveedor.
+    const r3 = resolveTextAi({ is_sample: true }, loadConfig({ ...base, FREEAI_ALLOW_AUTO_ROUTE: "false" }));
     expect(!r3.ok && r3.reason).toBe("misconfigured");
   });
 });
@@ -156,6 +173,20 @@ describe("pnpm freeai:validar (con servidor simulado)", () => {
     expect(waits).toEqual([1000]);
     expect(r.calls[0]!.status).toBe(429);
     expect(r.passed).toBe(true);
+  });
+
+  it("ruta automática: aprueba aunque el modelo varíe y lista los que respondieron", async () => {
+    const r = await runFreeAiValidation({
+      apiKey: "fai_clave_de_prueba_123",
+      model: "auto/coding:free",
+      allowAutoRoute: true,
+      fetchImpl: fakeFreeAi({ model: (n) => (n % 2 ? "deepseek/deepseek-v3.2" : "qwen/qwen3-coder:free") }),
+      sleep: async () => {},
+    });
+    expect(r.routing).toBe("auto");
+    expect(r.passed).toBe(true);
+    expect(r.observedModels.sort()).toEqual(["deepseek/deepseek-v3.2", "qwen/qwen3-coder:free"]);
+    expect(renderReport(r)).toContain("ruta automática");
   });
 
   it("listado de modelos si la API lo ofrece", async () => {

@@ -2,7 +2,7 @@ import { getConfig } from "../config";
 import { AppError } from "../errors";
 import { recordMetric } from "../metrics";
 import { quotaSummary } from "../quota/quota";
-import { resolveTextAi } from "../ai";
+import { resolveForBook } from "../ai";
 import { ownedBook, type Ctx } from "./context";
 
 export interface Transcriber {
@@ -56,7 +56,8 @@ export async function transcribeQuestion(
   }
   const t = transcriber();
   if (!t) throw new AppError("transcription_unavailable", "La transcripción no está disponible. Puedes escribir tu pregunta.");
-  const ai = resolveTextAi(book);
+  const ai = await resolveForBook(ctx.db, book);
+  if (!ai.ok && ai.reason === "needs_consent") throw new AppError("ai_consent_required", ai.message);
   if (ai.ok && ai.countsQuota) {
     const q = await quotaSummary(ctx.db, accountId, ctx.now?.());
     if (q.items.voice_questions.remaining <= 0 || q.items.questions.remaining <= 0) {

@@ -37,19 +37,19 @@ pnpm dev                        # terminal 1 → http://localhost:3000
 pnpm worker                     # terminal 2 (procesa importaciones y traducciones)
 ```
 
-Crea una cuenta en `/acceso` y, con la biblioteca vacía, pulsa **«Probar con un libro de muestra»**. Con `AI_TEXT_PROVIDER=mock`, la conversación, la traducción, las actividades y la voz funcionan **solo** con los dos libros de muestra, y las respuestas se marcan como «Respuesta simulada (demo)». Un EPUB propio se importa y se lee con normalidad, pero no recibe respuestas falsas: la IA para libros reales está detrás de `AI_REAL_BOOKS_ENABLED=false` (sección 8).
+Crea una cuenta en `/acceso` y, con la biblioteca vacía, pulsa **«Probar con un libro de muestra»**. Con `AI_TEXT_PROVIDER=mock`, la conversación, la traducción, las actividades y la voz funcionan **solo** con los dos libros de muestra, y las respuestas se marcan como «Respuesta simulada (demo)». Un EPUB propio se importa y se lee con normalidad, pero no recibe respuestas falsas: la IA para libros reales está detrás de `AI_REAL_BOOKS_ENABLED=false` y, cuando se activa, cada usuario debe aceptar el aviso de FreeAI (sección 8).
 
 Producción local: `pnpm build` y luego `pnpm start` + `pnpm worker`.
 
 ## Pruebas
 
 ```powershell
-pnpm test        # 76 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
+pnpm test        # 82 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
 pnpm typecheck
 pnpm e2e         # con la app y el trabajador en marcha; requiere: pip install playwright; python -m playwright install chromium
 ```
 
-FreeAI (en tu equipo, con tu token en `.env`): `pnpm freeai:modelos` y `pnpm freeai:validar` → informe en `docs/freeai-resultados-AAAA-MM-DD.md`. Pasos en [docs/FREEAI-validacion.md](docs/FREEAI-validacion.md).
+FreeAI (en tu equipo, con tu token en `.env`): `pnpm freeai:probar` y `pnpm freeai:validar` → informe en `docs/freeai-resultados-AAAA-MM-DD.md`. Pasos en [docs/FREEAI-validacion.md](docs/FREEAI-validacion.md).
 
 `pnpm samples:build` vuelve a generar `samples/la-isla-de-los-faros.epub` y `samples/tu-primer-huerto.epub`.
 
@@ -58,9 +58,10 @@ FreeAI (en tu equipo, con tu token en `.env`): `pnpm freeai:modelos` y `pnpm fre
 | Variable | Valor por defecto | Nota |
 |---|---|---|
 | `AI_TEXT_PROVIDER` | `mock` | `freeai` activa el adaptador servidor (URL fija `https://www.freeai.com/api/v1`) |
-| `AI_REAL_BOOKS_ENABLED` | `false` | No activar hasta cumplir [docs/FREEAI-validacion.md](docs/FREEAI-validacion.md) |
-| `FREEAI_API_KEY` / `FREEAI_TEXT_MODEL` | — | Solo en el `.env` del servidor; modelo explícito del catálogo (se rechazan `auto/coding:free`, `auto:free`, `kilo-auto/free`, `openrouter/free`…) |
-| `FREEAI_TERMS_CONFIRMED` / `FREEAI_MODEL_NO_TRAINING_CONFIRMED` | vacío / `false` | Requisitos adicionales para libros reales: confirmación escrita de términos y modelo sin «May train on prompts» |
+| `AI_REAL_BOOKS_ENABLED` | `false` | IA con libros reales; además cada usuario acepta el aviso de FreeAI ([docs/FREEAI-validacion.md](docs/FREEAI-validacion.md)) |
+| `FREEAI_API_KEY` / `FREEAI_TEXT_MODEL` | — | Solo en el `.env` del servidor; la API gratuita solo acepta `auto/coding:free` |
+| `FREEAI_ALLOW_AUTO_ROUTE` | `false` | `true` para permitir rutas automáticas (FreeAI elige y puede cambiar el modelo) |
+| `AI_CONSENT_VERSION` | `2026-12-17` | Versión del aviso; cambiarla vuelve a pedir el consentimiento |
 | `ADS_MODE` | `mock` | `off` lo desactiva. No existe modo real en esta entrega |
 | `STORAGE_DRIVER` | `local` | `s3` para almacenamiento compatible (MinIO, R2, S3) |
 | `QUOTA_*` | 5 · 5 · 20 · 3 · 2000 · 5 | Cupos piloto por mes calendario UTC |

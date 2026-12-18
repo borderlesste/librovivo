@@ -64,21 +64,26 @@ async function main() {
       "gemini-2.5-flash",
     ];
     const args = process.argv.slice(3).filter((a) => a !== "--");
-    const ids = args.length ? args : defaults;
+    const ids = args.length ? args : cfg.FREEAI_ALLOW_AUTO_ROUTE ? ["auto/coding:free", ...defaults] : defaults;
     console.log(`Probando ${ids.length} identificador(es) con una solicitud mínima («di listo»), sin contenido de libros…\n`);
     const ok: string[] = [];
     for (const id of ids) {
-      if (isAutoRoute(id)) {
-        console.log(`✖ ${id} — ruta automática: no se admite`);
+      if (isAutoRoute(id) && !cfg.FREEAI_ALLOW_AUTO_ROUTE) {
+        console.log(`✖ ${id} — ruta automática: requiere FREEAI_ALLOW_AUTO_ROUTE=true`);
         continue;
       }
-      const ai = new FreeAiText({ apiKey: key, model: id, timeoutMs: 45_000, maxConcurrency: 1, maxRequestsPerMinute: 20, maxRetries: 1 });
+      const auto = isAutoRoute(id);
+      const ai = new FreeAiText({ apiKey: key, model: id, timeoutMs: 45_000, maxConcurrency: 1, maxRequestsPerMinute: 20, maxRetries: 1, allowAutoRoute: auto });
       const t = Date.now();
       try {
         const r = await ai.chat("Responde solo con la palabra: listo", "Di «listo».", "probe", { allowModelMismatch: true });
         const pinned = r.model === id;
-        if (pinned) ok.push(id);
-        console.log(`${pinned ? "✔" : "⚠"} ${id} — responde (${Date.now() - t} ms) · modelo declarado: «${r.model || "(ninguno)"}»${pinned ? "" : " → NO coincide: no sirve para Libro Vivo"}`);
+        if (pinned || auto) ok.push(id);
+        console.log(
+          auto
+            ? `✔ ${id} — responde (${Date.now() - t} ms) · ruta automática; esta vez respondió «${r.model || "(no declarado)"}»`
+            : `${pinned ? "✔" : "⚠"} ${id} — responde (${Date.now() - t} ms) · modelo declarado: «${r.model || "(ninguno)"}»${pinned ? "" : " → NO coincide: el modelo cambiaría"}`,
+        );
       } catch (err: any) {
         const st = err?.details?.providerStatus ? `HTTP ${err.details.providerStatus}` : (err?.code ?? "error");
         console.log(`✖ ${id} — ${st}${err?.details?.providerMessage ? ` · FreeAI dice: «${err.details.providerMessage}»` : ` · ${err?.message ?? ""}`}`);
@@ -86,8 +91,8 @@ async function main() {
     }
     console.log(
       ok.length
-        ? `\nAceptados y fijados: ${ok.join(", ")}.\nPon uno en FREEAI_TEXT_MODEL (comprueba en freeai.com/models que no tenga «May train on prompts») y ejecuta pnpm freeai:validar.`
-        : "\nNingún identificador quedó aceptado y fijado. Pasa esta salida para revisarla.",
+        ? `\nUtilizables: ${ok.join(", ")}.\nPon uno en FREEAI_TEXT_MODEL y ejecuta pnpm freeai:validar.`
+        : "\nNingún identificador utilizable. Si FreeAI solo admite auto/coding:free, define FREEAI_ALLOW_AUTO_ROUTE=true y vuelve a probar.",
     );
     process.exitCode = ok.length ? 0 : 1;
     return;
@@ -96,7 +101,9 @@ async function main() {
   if (cmd === "validar") {
     const model = cfg.FREEAI_TEXT_MODEL ?? "";
     if (!model) fail("Falta FREEAI_TEXT_MODEL: elige un modelo de texto multilingüe explícito (pnpm freeai:modelos).");
-    if (isAutoRoute(model)) fail(`«${model}» es una ruta automática (cambia de modelo y de proveedor). Usa un modelo explícito; «auto/coding:free» es el ejemplo de código de FreeAI, no sirve para lectura ni traducción.`);
+    if (isAutoRoute(model) && !cfg.FREEAI_ALLOW_AUTO_ROUTE) {
+      fail(`«${model}» es una ruta automática (cambia de modelo). La sección 8 revisada la permite: define FREEAI_ALLOW_AUTO_ROUTE=true en .env.`);
+    }
     console.log(`Validando FreeAI con «${model}» y solo material ficticio…`);
     const report = await runFreeAiValidation({
       apiKey: key,
@@ -104,14 +111,16 @@ async function main() {
       timeoutMs: Math.max(cfg.FREEAI_TIMEOUT_MS, 60_000),
       maxConcurrency: cfg.FREEAI_MAX_CONCURRENCY,
       maxRequestsPerMinute: cfg.FREEAI_MAX_REQUESTS_PER_MINUTE,
+      allowAutoRoute: cfg.FREEAI_ALLOW_AUTO_ROUTE,
     });
     const file = path.join(ROOT, "docs", `freeai-resultados-${report.date.slice(0, 10)}.md`);
     writeFileSync(file, renderReport(report));
     for (const c of report.checks) console.log(`${c.ok ? "✔" : "✖"} ${c.title} — ${c.detail}`);
-    console.log(`\nModelos declarados: ${report.observedModels.join(", ")} · fijado: ${report.pinned ? "sí" : "no"}`);
+    console.log(`\nModelos que respondieron: ${report.observedModels.join(", ")}${report.routing === "auto" ? " (ruta automática)" : ` · fijado: ${report.pinned ? "sí" : "no"}`}`);
     console.log(`Resultado técnico: ${report.passed ? "APROBADO" : "NO APROBADO"} · informe: ${path.relative(ROOT, file)}`);
     const blockers = realBooksBlockers(cfg);
-    if (blockers.length) console.log(`\nLibros reales siguen desactivados: ${blockers.join("; ")}.`);
+    if (blockers.length) console.log(`\nLibros reales desactivados: ${blockers.join("; ")}.`);
+    else console.log("\nLibros reales: habilitados en el servidor; cada usuario debe aceptar el aviso de IA en la app antes de usarla.");
     process.exitCode = report.passed ? 0 : 1;
     return;
   }

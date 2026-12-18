@@ -4,6 +4,7 @@ import { LANG_NAMES, type BookDetailDto, type EstimateDto, type TranslationDto }
 import { api, ApiError } from "@/lib/api";
 import { formatDate, useLocale, useT } from "@/i18n";
 import { Notice, Sheet } from "@/components/ui";
+import { AiConsentCard } from "@/components/AiConsentCard";
 
 const SOURCE_OPTIONS = ["es", "en", "pt-BR", "fr", "ht"];
 
@@ -165,7 +166,8 @@ export function LanguageSheet({
               ))}
             </select>
           </label>
-          {estimate && !estimate.aiAvailable ? <Notice>{estimate.aiMessage}</Notice> : null}
+          {estimate && !estimate.aiAvailable && estimate.aiNeedsConsent ? <AiConsentCard compact onAccepted={() => void refresh()} /> : null}
+          {estimate && !estimate.aiAvailable && !estimate.aiNeedsConsent ? <Notice>{estimate.aiMessage}</Notice> : null}
           {tr ? (
             <div className="card stack" style={{ gap: 8 }}>
               <div>

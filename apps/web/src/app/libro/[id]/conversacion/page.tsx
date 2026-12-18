@@ -6,6 +6,7 @@ import type { BookDetailDto, ConversationDto, MessageDto } from "@libro-vivo/cor
 import { api, ApiError, newKey } from "@/lib/api";
 import { formatDate, useLocale, useT } from "@/i18n";
 import { Header, Notice, Sheet } from "@/components/ui";
+import { AiConsentCard } from "@/components/AiConsentCard";
 
 const MAX_SECONDS = 30;
 
@@ -101,6 +102,7 @@ function Conversation() {
         setConv(c);
       } catch (err) {
         if (err instanceof ApiError && err.code !== "offline" && err.status < 500) pendingKey.current = null;
+        if (err instanceof ApiError && err.code === "ai_consent_required") void load();
         setError(err instanceof ApiError ? err.message : t("common.error"));
       } finally {
         setBusy(false);
@@ -227,7 +229,8 @@ function Conversation() {
             {conv.spoilersAllowed ? t("chat.spoilersOn") : t("chat.noSpoilers")}
           </button>
         </div>
-        {!conv.ai.available ? (
+        {!conv.ai.available && conv.ai.needsConsent ? <AiConsentCard onAccepted={load} /> : null}
+        {!conv.ai.available && !conv.ai.needsConsent ? (
           <Notice>
             <strong>{t("chat.unavailable")}.</strong> {conv.ai.message}
           </Notice>
