@@ -88,7 +88,17 @@ const schema = z.object({
   TRANSCRIPTION_PROVIDER: z.enum(["mock", "none"]).default("mock"),
 
   // Publicidad: 'off' | 'mock'. Nunca hay anuncios reales en esta entrega.
-  ADS_MODE: z.enum(["off", "mock"]).default("mock"),
+  /**
+   * off: sin anuncios · mock: banner simulado en la web · test: AdMob en Android con los IDs de prueba de Google
+   * · live: AdMob en Android con ADMOB_BANNER_ID (anuncios reales). En la web normal solo se ve el simulado (mock/test).
+   */
+  ADS_MODE: z.enum(["off", "mock", "test", "live"]).default("mock"),
+  /** Bloque de anuncios de banner de tu cuenta de AdMob (ca-app-pub-XXXXXXXXXXXXXXXX/NNNNNNNNNN). Obligatorio con ADS_MODE=live. */
+  ADMOB_BANNER_ID: z.string().regex(/^ca-app-pub-\d{16}\/\d{10}$/, "debe tener la forma ca-app-pub-XXXXXXXXXXXXXXXX/NNNNNNNNNN").optional(),
+  /** ID de editor (pub-XXXXXXXXXXXXXXXX) para servir /app-ads.txt. */
+  ADMOB_PUBLISHER_ID: z.string().regex(/^pub-\d{16}$/, "debe tener la forma pub-XXXXXXXXXXXXXXXX").optional(),
+  /** IDs de dispositivos de prueba (separados por comas): reciben anuncios de prueba aunque ADS_MODE=live. */
+  ADMOB_TEST_DEVICES: z.string().default(""),
 
   // Cupos piloto (configurables, mes calendario UTC).
   /**
@@ -134,8 +144,20 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     throw new Error(`Configuración no válida en .env → ${issues}`);
   }
-  return parsed.data;
+  const cfg = parsed.data;
+  if (cfg.ADS_MODE === "live") {
+    if (!cfg.ADMOB_BANNER_ID) throw new Error("Configuración no válida en .env → ADS_MODE=live necesita ADMOB_BANNER_ID (el bloque de banner de tu cuenta de AdMob).");
+    if (cfg.ADMOB_BANNER_ID.startsWith(`ca-app-pub-${ADMOB_TEST_PUBLISHER}/`)) {
+      throw new Error("Configuración no válida en .env → ADMOB_BANNER_ID es un ID de prueba de Google; con ADS_MODE=live usa el de tu cuenta, o ADS_MODE=test.");
+    }
+  }
+  return cfg;
 }
+
+/** Editor de los IDs de prueba públicos de Google AdMob. */
+export const ADMOB_TEST_PUBLISHER = "3940256099942544";
+/** Banner adaptable de prueba de Google (https://developers.google.com/admob/android/test-ads). */
+export const ADMOB_TEST_BANNER_ID = `ca-app-pub-${ADMOB_TEST_PUBLISHER}/9214589741`;
 
 export function getConfig(): AppConfig {
   if (!cached) cached = loadConfig();

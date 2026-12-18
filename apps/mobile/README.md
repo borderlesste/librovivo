@@ -36,4 +36,7 @@ Salen del logo (`assets/icono.svg` y `assets/icono-primer-plano.svg`). Si cambia
 ## Pendiente
 
 - **Escuchar el capítulo** no aparece en la app de Android: el WebView de Android no incluye la síntesis de voz del navegador. Hace falta un plugin nativo de texto a voz.
-- **AdMob**: el banner nativo aún no está integrado (ver `android/ADMOB.md`; ahora el banner es el simulado de la web).
+
+## Anuncios (AdMob)
+
+Integrados con `@capacitor-community/admob`. Con `ADS_MODE=test` se ven anuncios de prueba de Google. Los pasos para activar los reales están en [ADMOB.md](ADMOB.md).

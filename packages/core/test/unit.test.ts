@@ -387,3 +387,28 @@ describe("Salidas de modelos pequeños (ruta automática)", () => {
     expect(new AppErr("ai_invalid_output", "x").status).toBe(502);
   });
 });
+
+import { loadConfig as loadCfg } from "../src/config";
+import { admobConfig, appAdsTxt } from "../src/services/ads";
+describe("Anuncios reales (AdMob en Android)", () => {
+  const REAL = "ca-app-pub-1234567890123456/1234567890";
+  it("test usa los IDs de prueba de Google; live exige un bloque propio y rechaza los de prueba", () => {
+    expect(admobConfig(loadCfg({ ADS_MODE: "mock" }))).toBeNull();
+    expect(admobConfig(loadCfg({ ADS_MODE: "off" }))).toBeNull();
+    expect(admobConfig(loadCfg({ ADS_MODE: "test", ADMOB_TEST_DEVICES: "ABC, DEF" }))).toEqual({
+      bannerId: "ca-app-pub-3940256099942544/9214589741",
+      testing: true,
+      testDevices: ["ABC", "DEF"],
+    });
+    expect(() => loadCfg({ ADS_MODE: "live" })).toThrow(/ADMOB_BANNER_ID/);
+    expect(() => loadCfg({ ADS_MODE: "live", ADMOB_BANNER_ID: "ca-app-pub-3940256099942544/9214589741" })).toThrow(/prueba/);
+    expect(() => loadCfg({ ADS_MODE: "live", ADMOB_BANNER_ID: "mi-banner" })).toThrow(/ca-app-pub/);
+    expect(admobConfig(loadCfg({ ADS_MODE: "live", ADMOB_BANNER_ID: REAL }))).toEqual({ bannerId: REAL, testing: false, testDevices: [] });
+  });
+
+  it("app-ads.txt con el ID de editor y la clave de certificación de Google", () => {
+    expect(appAdsTxt(loadCfg({}))).toBeNull();
+    expect(appAdsTxt(loadCfg({ ADMOB_PUBLISHER_ID: "pub-1234567890123456" }))).toBe("google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n");
+    expect(() => loadCfg({ ADMOB_PUBLISHER_ID: "1234" })).toThrow(/pub-/);
+  });
+});

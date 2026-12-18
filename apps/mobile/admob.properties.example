@@ -1,0 +1,3 @@
+# Copia este archivo como admob.properties (no se sube a git) con el ID de TU app en AdMob:
+# AdMob → Apps → Libro Vivo → Configuración de la app → «ID de app».
+ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~NNNNNNNNNN

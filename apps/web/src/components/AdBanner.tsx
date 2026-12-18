@@ -4,10 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import type { AdDecision } from "@libro-vivo/core/client";
 import { api } from "@/lib/api";
 import { useT } from "@/i18n";
+import { isAndroidApp, prepareAdmob, showNativeBanner, type NativeBannerHandle } from "@/lib/admob";
 
-type State = "idle" | "loading" | "loaded" | "gone";
+type State = "idle" | "loading" | "loaded" | "native" | "gone";
 
 /**
+ * En el cliente Android con AdMob (ADS_MODE test/live): banner nativo anclado abajo, solo mientras se ve la
+ * Biblioteca, con la etiqueta «Publicidad» encima y el espacio reservado al final del contenido.
+ * En la web: banner de prueba (sin red publicitaria real) con ADS_MODE mock/test; nada con live.
+ *
  * Banner de prueba (sin red publicitaria real). Un único bloque en la Biblioteca, etiquetado «Publicidad».
  * - No se envía ningún dato de la cuenta ni del contenido: la "solicitud" es local.
  * - No reserva espacio mientras carga; si no carga, nunca aparece (sin saltos).
@@ -19,6 +24,7 @@ export function AdBanner({ onShown }: { onShown?: () => void }) {
   const [decision, setDecision] = useState<AdDecision | null>(null);
   const [state, setState] = useState<State>("idle");
   const started = useRef(0);
+  const [nativeHeight, setNativeHeight] = useState(0);
 
   useEffect(() => {
     api<AdDecision>("/ads/decision")
@@ -30,6 +36,55 @@ export function AdBanner({ onShown }: { onShown?: () => void }) {
     if (!decision) return;
     const report = (s: string) => void api("/ads/event", { body: { state: s, ms: Date.now() - started.current } }).catch(() => undefined);
     if (!decision.request) {
+      setState("gone");
+      return;
+    }
+    // Cliente Android con AdMob: anuncio nativo (prueba o real).
+    if (isAndroidApp() && decision.admob) {
+      const admob = decision.admob;
+      let handle: NativeBannerHandle | null = null;
+      let cancelled = false;
+      started.current = Date.now();
+      setState("loading");
+      void (async () => {
+        try {
+          const consent = await prepareAdmob(admob);
+          if (cancelled) return;
+          if (!consent.canRequestAds) {
+            setState("gone");
+            report("not_requested");
+            return;
+          }
+          handle = await showNativeBanner(admob, {
+            onLoaded: () => {
+              if (cancelled) return;
+              setState("native");
+              report("loaded");
+              onShown?.();
+            },
+            onFailed: (code) => {
+              if (cancelled) return;
+              setState("gone");
+              report(code === 3 ? "no_fill" : "error"); // 3 = sin inventario
+            },
+            onSize: (h) => !cancelled && setNativeHeight(h),
+          });
+          if (cancelled) void handle.remove();
+        } catch {
+          if (!cancelled) {
+            setState("gone");
+            report("error");
+          }
+        }
+      })();
+      return () => {
+        cancelled = true;
+        void handle?.remove();
+        setNativeHeight(0);
+      };
+    }
+    // En la web solo hay banner simulado; con anuncios reales (live) no se muestra nada fuera de la app.
+    if (decision.mode === "live" || isAndroidApp()) {
       setState("gone");
       return;
     }
@@ -66,11 +121,29 @@ export function AdBanner({ onShown }: { onShown?: () => void }) {
     };
   }, [decision, onShown]);
 
+  // Mientras el banner nativo está visible, el final de la página no queda tapado.
+  useEffect(() => {
+    if (state !== "native") return;
+    const root = document.documentElement;
+    root.style.setProperty("--ad-native-space", `${(nativeHeight || 60) + 28}px`);
+    return () => {
+      root.style.removeProperty("--ad-native-space");
+    };
+  }, [state, nativeHeight]);
+
   if (decision && !decision.request && decision.reason === "needs_age") {
     return (
       <p className="small muted" style={{ margin: "18px 0 0" }}>
         <Link href="/ajustes#anuncios">{t("ads.needsAge")}</Link>
       </p>
+    );
+  }
+  if (state === "native") {
+    // El banner nativo flota abajo; se rotula encima («Publicidad»).
+    return (
+      <div className="ad-native-label" style={{ bottom: nativeHeight || 60 }} role="note">
+        {t("ads.label")}
+      </div>
     );
   }
   if (state !== "loaded") return null;

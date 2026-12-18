@@ -10,6 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@capacitor-community/admob": "9.1.0",
+    "@capacitor/core": "9.2.0",
     "@fontsource/playfair-display": "^5.3.1",
     "@fontsource/source-sans-3": "^5.3.2",
     "@libro-vivo/core": "workspace:*",

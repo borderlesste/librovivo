@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { CategoryDto, ConsentDto, LibraryDto, QuotaSummary, Resource } from "@libro-vivo/core/client";
+import type { AdDecision, CategoryDto, ConsentDto, LibraryDto, QuotaSummary, Resource } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, useLocale, useT } from "@/i18n";
 import { Header, Notice } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
+import { adPrivacyOptionsRequired, isAndroidApp, showAdPrivacyOptions } from "@/lib/admob";
 
 interface Me {
   account: { email: string; audience: "unknown" | "adult" | "minor" };
@@ -20,11 +21,17 @@ export default function SettingsPage() {
   const [cats, setCats] = useState<CategoryDto[]>([]);
   const [newCat, setNewCat] = useState("");
   const [aiConsent, setAiConsent] = useState<ConsentDto | null>(null);
-  // Dentro del cliente Android (Capacitor), Firebase Analytics está activo: se informa aquí.
-  const [isAndroidApp, setIsAndroidApp] = useState(false);
+  // Dentro del cliente Android (Capacitor): aviso de Firebase Analytics y, donde Google lo exige,
+  // acceso a las opciones de privacidad de anuncios (no permite quitar el anuncio).
+  const [isAndroid, setIsAndroid] = useState(false);
+  const [privacyOptions, setPrivacyOptions] = useState(false);
+  const [adsMode, setAdsMode] = useState<AdDecision["mode"] | null>(null);
   useEffect(() => {
-    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string } }).Capacitor;
-    setIsAndroidApp(!!cap?.isNativePlatform?.() && cap?.getPlatform?.() === "android");
+    setIsAndroid(isAndroidApp());
+    void api<AdDecision>("/ads/decision")
+      .then((d) => setAdsMode(d.mode))
+      .catch(() => undefined);
+    void adPrivacyOptionsRequired().then(setPrivacyOptions);
   }, []);
   const [error, setError] = useState<string | null>(null);
 
@@ -183,7 +190,12 @@ export default function SettingsPage() {
           <p className="small" style={{ margin: 0 }}>
             {t("settings.adsNever")}
           </p>
-          {isAndroidApp ? (
+          {privacyOptions ? (
+            <button className="btn btn-sm" onClick={() => void showAdPrivacyOptions().catch(() => undefined)}>
+              {t("settings.adPrivacyOptions")}
+            </button>
+          ) : null}
+          {isAndroid ? (
             <p className="small" style={{ margin: 0 }}>
               {t("settings.analyticsAndroid")}
             </p>
@@ -220,9 +232,15 @@ export default function SettingsPage() {
               <span className="small muted">{t("auth.ageHint")}</span>
             </fieldset>
           ) : null}
-          <p className="small muted" style={{ margin: 0 }}>
-            Versión de prueba: el banner es simulado y no se conecta a ninguna red publicitaria.
-          </p>
+          {adsMode === "mock" ? (
+            <p className="small muted" style={{ margin: 0 }}>
+              {t("settings.adsMock")}
+            </p>
+          ) : adsMode === "test" ? (
+            <p className="small muted" style={{ margin: 0 }}>
+              {t("settings.adsTest")}
+            </p>
+          ) : null}
         </section>
       </main>
     </>

@@ -22,11 +22,11 @@ Fecha: 17-12-2026 · Rama: `main` · Sin despliegue, sin cuentas externas, sin c
 
 **Traducción (§6).** Por capítulo o tramo con estimación previa y cupo; cola en segundo plano; estados preparando/disponible/parcial/error recuperable/no compatible; Original ↔ Traducido conserva el ancla; «Traducción por IA» y «Ver original» por pasaje; glosario privado por libro e idioma; reportar traducción; caché privada por cuenta, huella del libro, idioma y versión; cancelar y reintentar sin doble cupo. Idioma de origen del EPUB, detectado o corregido por el usuario. «Traducir libro completo» queda desactivado (sección 6: solo tras demostrar precisión, costo y tiempo).
 
-**Cliente Android (apps/mobile).** Capacitor 9 que carga la web desde `LV_APP_URL`, paquete `com.nexovax.likbro`, iconos y pantalla de inicio del logo, Firebase (Google Services 4.6.0, BoM 35.3.0, Analytics por defecto por decisión del dueño), permisos de internet y micrófono. No compilado en este entorno (sin acceso a los repositorios de Google): se compila en Android Studio. Pendiente: texto a voz nativo y AdMob nativo.
+**Cliente Android (apps/mobile).** Capacitor 9 que carga la web desde `LV_APP_URL`, paquete `com.nexovax.likbro`, iconos y pantalla de inicio del logo, Firebase (Google Services 4.6.0, BoM 35.3.0, Analytics por defecto por decisión del dueño), permisos de internet y micrófono. No compilado en este entorno (sin acceso a los repositorios de Google): se compila en Android Studio. Pendiente: texto a voz nativo.
 
 **FreeAI (§8, revisada el 17-12-2026 por decisión del dueño).** La API gratuita solo acepta `auto/coding:free`, así que se permite la ruta automática con `FREEAI_ALLOW_AUTO_ROUTE=true` (el modelo que responde se registra). Libros reales con `AI_REAL_BOOKS_ENABLED=true` y consentimiento informado por cuenta (aviso, 13+ años, revocable en Ajustes, versión del aviso). Sin consentimiento no se envía nada ni se gasta cupo; retirarlo corta también lo que estaba en cola. Tope ≤ 99/min, errores claros, sin respaldo en otros servicios. Validador `pnpm freeai:validar` con modo de ruta automática. Ver [FREEAI-validacion.md](FREEAI-validacion.md).
 
-**Android y Play (§7).** Banner AdMob preparado con unidades de demostración en [`android/`](../android/ADMOB.md). Notas de ficha en [PLAY-STORE.md](PLAY-STORE.md).
+**Android y Play (§7).** AdMob nativo integrado (banner adaptable anclado abajo solo en la Biblioteca, no personalizado, consentimiento UMP y opciones de privacidad, `/app-ads.txt`); modos `ADS_MODE=test|live`. Pasos para anuncios reales en [apps/mobile/ADMOB.md](../apps/mobile/ADMOB.md). Notas de ficha en [PLAY-STORE.md](PLAY-STORE.md).
 
 ## Qué se ejecutó
 

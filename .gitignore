@@ -12,3 +12,4 @@ storage-data/
 test-results/
 playwright-report/
 next-env.d.ts
+apps/mobile/admob.properties

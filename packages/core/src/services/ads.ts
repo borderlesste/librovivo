@@ -1,4 +1,4 @@
-import { getConfig } from "../config";
+import { ADMOB_TEST_BANNER_ID, getConfig, type AppConfig } from "../config";
 import { one } from "../db";
 import { AppError } from "../errors";
 import { recordMetric } from "../metrics";
@@ -9,13 +9,32 @@ export type Audience = "unknown" | "adult" | "minor";
 export interface AdDecision {
   /** Solo se solicita un anuncio si es true. */
   request: boolean;
-  mode: "off" | "mock";
+  mode: "off" | "mock" | "test" | "live";
   /** Siempre no personalizado: no se personaliza por actividad de lectura. */
   personalization: "none";
   /** needs_age: la cuenta aún no indicó su edad; minor: menor de 18, sin anuncios por política. */
   reason: "ads_off" | "needs_age" | "minor" | "ok";
   audience: Audience;
   placement: "library_banner";
+  /**
+   * Solo para el cliente Android (AdMob nativo, ADS_MODE test o live). null en la web normal o sin AdMob.
+   * testing=true → anuncios de prueba (nunca generan ingresos ni tráfico inválido).
+   */
+  admob: null | { bannerId: string; testing: boolean; testDevices: string[] };
+}
+
+/** Configuración de AdMob para el cliente Android según ADS_MODE. */
+export function admobConfig(cfg: AppConfig = getConfig()): AdDecision["admob"] {
+  const testDevices = cfg.ADMOB_TEST_DEVICES.split(",").map((d) => d.trim()).filter(Boolean);
+  if (cfg.ADS_MODE === "test") return { bannerId: ADMOB_TEST_BANNER_ID, testing: true, testDevices };
+  if (cfg.ADS_MODE === "live" && cfg.ADMOB_BANNER_ID) return { bannerId: cfg.ADMOB_BANNER_ID, testing: false, testDevices };
+  return null;
+}
+
+/** Contenido de /app-ads.txt (autoriza a Google a vender el inventario de tu app). null si falta el ID de editor. */
+export function appAdsTxt(cfg: AppConfig = getConfig()): string | null {
+  if (!cfg.ADMOB_PUBLISHER_ID) return null;
+  return `google.com, ${cfg.ADMOB_PUBLISHER_ID}, DIRECT, f08c47fec0942fa0\n`;
 }
 
 /**
@@ -28,7 +47,7 @@ export async function adDecision(ctx: Ctx, accountId: string): Promise<AdDecisio
   const cfg = getConfig();
   const acc = await one<{ audience: Audience }>(ctx.db, "select audience from accounts where id = $1", [accountId]);
   if (!acc) throw new AppError("unauthorized", "Sesión no válida");
-  const base = { mode: cfg.ADS_MODE, personalization: "none" as const, audience: acc.audience, placement: "library_banner" as const };
+  const base = { mode: cfg.ADS_MODE, personalization: "none" as const, audience: acc.audience, placement: "library_banner" as const, admob: admobConfig(cfg) };
   if (cfg.ADS_MODE === "off") return { ...base, request: false, reason: "ads_off" };
   if (acc.audience === "unknown") return { ...base, request: false, reason: "needs_age" };
   if (acc.audience === "minor") return { ...base, request: false, reason: "minor" };

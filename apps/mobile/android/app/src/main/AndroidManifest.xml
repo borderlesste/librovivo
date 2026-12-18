@@ -24,6 +24,11 @@
 
         </activity>
 
+        <!-- AdMob: ID de la app (apps/mobile/admob.properties; por defecto el de prueba de Google). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

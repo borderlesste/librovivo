@@ -7,6 +7,17 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// ID de la app de AdMob (ca-app-pub-XXXXXXXXXXXXXXXX~NNNNNNNNNN). Se lee de apps/mobile/admob.properties;
+// si falta, se usa el ID de app de PRUEBA de Google (solo sirve con anuncios de prueba, ADS_MODE=test).
+def ADMOB_TEST_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
+def admobProps = new Properties()
+def admobFile = rootProject.file('../admob.properties')
+if (admobFile.exists()) admobFile.withInputStream { admobProps.load(it) }
+def admobAppId = (admobProps.getProperty('ADMOB_APP_ID') ?: ADMOB_TEST_APP_ID).trim()
+if (admobAppId == ADMOB_TEST_APP_ID) {
+    logger.warn("AdMob: se usa el ID de app de PRUEBA. Para anuncios reales crea apps/mobile/admob.properties con ADMOB_APP_ID.")
+}
+
 android {
     namespace = "com.nexovax.likbro"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -15,6 +26,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"
+        manifestPlaceholders = [admobAppId: admobAppId]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

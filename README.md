@@ -62,7 +62,8 @@ FreeAI (en tu equipo, con tu token en `.env`): `pnpm freeai:probar` y `pnpm free
 | `FREEAI_API_KEY` / `FREEAI_TEXT_MODEL` | — | Solo en el `.env` del servidor; la API gratuita solo acepta `auto/coding:free` |
 | `FREEAI_ALLOW_AUTO_ROUTE` | `false` | `true` para permitir rutas automáticas (FreeAI elige y puede cambiar el modelo) |
 | `AI_CONSENT_VERSION` | `2026-12-17` | Versión del aviso; cambiarla vuelve a pedir el consentimiento |
-| `ADS_MODE` | `mock` | `off` lo desactiva. No existe modo real en esta entrega |
+| `ADS_MODE` | `mock` | `off` · `mock` (simulado en la web) · `test` (AdMob de prueba en Android) · `live` (anuncios reales, ver [apps/mobile/ADMOB.md](apps/mobile/ADMOB.md)) |
+| `ADMOB_BANNER_ID` / `ADMOB_PUBLISHER_ID` / `ADMOB_TEST_DEVICES` | — | Bloque de banner real (obligatorio con `live`), ID de editor para `/app-ads.txt` y teléfonos de prueba |
 | `STORAGE_DRIVER` | `local` | `s3` para almacenamiento compatible (MinIO, R2, S3) |
 | `AI_MONTHLY_LIMITS` | `false` | Límites mensuales de IA desactivados (FreeAI no cobra); `true` solo con un proveedor de pago |
 | `QUOTA_*` | 5 · 5 · 20 · 3 · 2000 · 5 | Por mes UTC. Libros activos, importaciones y voz siempre; preguntas, palabras y actividades solo con `AI_MONTHLY_LIMITS=true` |

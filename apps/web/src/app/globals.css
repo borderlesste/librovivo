@@ -152,6 +152,8 @@ textarea { resize: vertical; min-height: 56px; }
 .ad-slot .ad-body { display: flex; gap: 10px; align-items: center; margin-top: 6px; min-height: 48px; }
 .ad-slot .ad-art { width: 48px; height: 48px; border-radius: 10px; background: repeating-linear-gradient(45deg, #d9ccb3, #d9ccb3 6px, #e8dfcd 6px, #e8dfcd 12px); flex: none; }
 .ad-enter { animation: ad-in 0.25s ease-out; }
+body { padding-bottom: var(--ad-native-space, 0px); }
+.ad-native-label { position: fixed; left: 0; right: 0; z-index: 20; padding: 4px 12px; background: var(--cream); border-top: 1px solid var(--line); font-size: 0.75rem; font-weight: 700; color: var(--muted); text-align: center; }
 @keyframes ad-in { from { opacity: 0; } to { opacity: 1; } }
 .guard { pointer-events: none; }
 
