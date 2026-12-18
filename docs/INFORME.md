@@ -30,7 +30,7 @@ Fecha: 17-12-2026 · Rama: `main` · Sin despliegue, sin cuentas externas, sin c
 
 | Verificación | Resultado |
 |---|---|
-| `pnpm test` (Vitest, Postgres 16 real) | **86/86** pruebas: 27 de unidad (incluye fragmentación para voz, elección de voz, tope de texto de actividades y reintento por tiempo agotado), 36 de aceptación, 11 de FreeAI, 3 de consentimiento de IA, 9 de Supabase (SSL, API de datos cerrada con roles anon/authenticated simulados, S3 con servidor simulado, configuración) |
+| `pnpm test` (Vitest, Postgres 16 real) | **90/90** pruebas: 31 de unidad (incluye fragmentación para voz, elección de voz, tope de texto de actividades, reintento por tiempo agotado y lectura tolerante del JSON de modelos pequeños), 36 de aceptación, 11 de FreeAI, 3 de consentimiento de IA, 9 de Supabase (SSL, API de datos cerrada con roles anon/authenticated simulados, S3 con servidor simulado, configuración) |
 | `tsc` en core, web y trabajador | Sin errores |
 | `next build` (producción) | Correcto |
 | Recorrido en Chrome, 390×844 ([tests/e2e/recorrido.py](../tests/e2e/recorrido.py)) | Registro → muestras → ficha → lectura de 2 capítulos → traducción → explicar pasaje → pregunta con cita → abstención por spoiler → cita y regreso → actividad → anuncio (carga y sin inventario) → lector sin anuncios. **0 errores de consola** |

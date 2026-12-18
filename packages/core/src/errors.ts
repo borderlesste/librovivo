@@ -57,6 +57,7 @@ function statusFor(code: ErrorCode): number {
     case "transcription_unavailable":
       return 503;
     case "ai_provider_error":
+    case "ai_invalid_output":
     case "storage_error":
       return 502;
     default:

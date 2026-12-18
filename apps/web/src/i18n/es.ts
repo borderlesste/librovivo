@@ -161,6 +161,7 @@ export const es = {
   "ai.freeaiNotice": "Tus preguntas y los fragmentos necesarios del libro se envían a FreeAI y al proveedor del modelo que responde, que los recibe; algunos proveedores podrían usarlos para entrenar. No escribas datos personales ni contraseñas.",
 
   "act.title": "Actividad del capítulo",
+  "act.retry": "Intentar de nuevo",
   "act.question": "Pregunta {x} de {y}",
   "act.correct": "Correcto.",
   "act.wrong": "No es correcto.",

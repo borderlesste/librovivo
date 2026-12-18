@@ -36,6 +36,10 @@ Revisión de las páginas públicas de FreeAI: 17-12-2026 ([inicio y API](https:
 
 La ruta automática puede tardar (13 s para «di listo» el 17-12-2026) y en la primera validación la actividad agotó el tiempo. Ahora las respuestas del chat usan `FREEAI_TIMEOUT_MS` (30 s) y las actividades y traducciones `FREEAI_LONG_TIMEOUT_MS` (90 s). Un tiempo agotado se reintenta una vez, y a cada actividad se envían como máximo unos 9000 caracteres del capítulo, repartidos de principio a fin.
 
+## Formato de las respuestas
+
+Los modelos gratuitos de la ruta automática no siempre devuelven el JSON exacto. La app tolera las variaciones frecuentes: razonamiento `<think>` antes de la respuesta, bloques markdown, comas finales, claves en español o portugués, opciones con «A)», respuesta correcta como letra, texto o número contado desde 1, y citas como «[P3]». Las preguntas que no se pueden usar se descartan una a una. Si la salida sigue sin servir, se pide una vez más con un recordatorio estricto; si vuelve a fallar, el lector ve un mensaje con «Intentar de nuevo», la API responde 502 (fallo del proveedor) y no se descuenta cupo.
+
 ## Riesgos aceptados
 
 FreeAI no publica términos de uso comercial; el contenido llega a FreeAI y al proveedor que responda, y algunos pueden entrenar con él; con la ruta automática no se sabe de antemano qué modelo responderá y la calidad puede variar entre solicitudes. El límite de 100/min es anunciado, no garantizado. El adaptador es intercambiable si más adelante se cambia de proveedor.

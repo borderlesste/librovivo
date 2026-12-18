@@ -61,7 +61,18 @@ export default function ActivityPage() {
         <Header back={`/libro/${id}/leer`} />
         <main id="contenido" className="page stack">
           <Notice>{error}</Notice>
-          <Link className="btn btn-primary" href={`/libro/${id}/leer`}>
+          {!act ? (
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setError(null);
+                setReloadKey((k) => k + 1);
+              }}
+            >
+              {t("act.retry")}
+            </button>
+          ) : null}
+          <Link className="btn" href={`/libro/${id}/leer`}>
             {t("act.keepReading")}
           </Link>
         </main>

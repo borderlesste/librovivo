@@ -327,3 +327,63 @@ describe("Tiempos de FreeAI y tamaño de las actividades", () => {
     await expect(ai2.chat("s", "u", "answer")).rejects.toThrow(/tardó demasiado/);
   });
 });
+
+import { normalizeActivity, normalizeAnswer, normalizeTranslation } from "../src/ai/validate";
+import { AppError as AppErr } from "../src/errors";
+describe("Salidas de modelos pequeños (ruta automática)", () => {
+  it("extrae JSON tras razonamiento <think>, con texto alrededor y comas finales", () => {
+    expect(extractJson('<think>uso {llaves} aquí</think>Claro: {"questions": [{"a": 1,},],} listo')).toEqual({ questions: [{ a: 1 }] });
+    expect(extractJson('texto {roto y luego {"ok": "con } dentro"}')).toEqual({ ok: "con } dentro" });
+  });
+
+  it("acepta variantes de formato en la actividad y descarta solo las preguntas inválidas", () => {
+    const raw = {
+      preguntas: [
+        { pregunta: "¿Cuántos escalones subía Tomas?", opciones: ["A) 23", "B) 112", "C) 11"], respuesta: "B", explicacion: "Lo dice el texto.", cita: "[P3]" },
+        { question: "¿Dónde vivía Mara?", options: [{ text: "En Velas" }, { text: "En el puerto" }], correct: 1, citation: "P2" }, // índice desde 0
+        { question: "¿Cuántos barcos en invierno?", options: ["11", "4", "23"], correct: 3, citation: 4 }, // 3 = última opción contada desde 1
+        { question: "Sin cita válida", options: ["a", "b"], correct: 0, citation: "P99" },
+        { question: "Opciones repetidas aquí", options: ["x", "x"], correct: 0, citation: "P1" },
+        { question: "¿Respuesta como texto?", options: ["Rojo", "Azul"], answer: "azul", citation: "pasaje P1" },
+      ],
+    };
+    const r = normalizeActivity(raw, 5, 3);
+    expect(r.offered).toBe(6);
+    expect(r.questions.map((q) => [q.correct, q.citation])).toEqual([
+      [1, "P3"],
+      [1, "P2"],
+      [2, "P4"],
+    ]);
+    expect(r.questions[0]!.options).toEqual(["23", "112", "11"]);
+    expect(r.questions[1]!.explanation).toBe("Revisa el pasaje citado.");
+    expect(normalizeActivity({ questions: [] }, 5, 3)).toEqual({ questions: [], offered: 0 });
+    expect(normalizeActivity({ result: "nada" }, 5, 3).offered).toBeNull();
+  });
+
+  it("respuestas y traducciones con claves alternativas", () => {
+    expect(normalizeAnswer({ respuesta: "En la torre.", citas: "P2, [P3]" })).toEqual({ answer: "En la torre.", citations: ["P2", "P3"], abstain: false });
+    expect(normalizeAnswer({ abstain: "true" }).abstain).toBe(true);
+    expect(() => normalizeAnswer({ otra: 1 })).toThrow();
+    expect([...normalizeTranslation([{ id: "t1", texto: "Hola" }, { id: 2, text: "Adiós" }])]).toEqual([
+      ["T1", "Hola"],
+      ["T2", "Adiós"],
+    ]);
+  });
+
+  it("formato inválido: reintenta una vez con recordatorio; si sigue mal, 502 sin culpar al lector", async () => {
+    const replies = ["No puedo generar JSON ahora mismo.", '{"questions": [{"prompt": "¿Dónde vivía Mara?", "options": ["Velas", "Lisboa"], "correct": 0, "explanation": "Texto.", "citation": "P1"}]}'];
+    const systems: string[] = [];
+    const fetchImpl = (async (_u: string, init: any) => {
+      systems.push(JSON.parse(init.body).messages[0].content);
+      return new Response(JSON.stringify({ model: "m", choices: [{ message: { content: replies.shift() ?? "basura" } }] }), { status: 200 });
+    }) as any;
+    const ai = new FreeAiText({ apiKey: "fai_x", model: "auto/coding:free", allowAutoRoute: true, timeoutMs: 1000, maxConcurrency: 1, maxRequestsPerMinute: 30, maxRetries: 0, fetchImpl, sleep: async () => {} });
+    const passages = [{ id: "a", anchor: "x", chapterIdx: 0, text: "Mara vivía en Velas." }];
+    const r = await ai.activity({ ctx: {}, kind: "fiction", lang: "es", chapterIdx: 0, passages, maxQuestions: 3 });
+    expect(r.questions).toHaveLength(1);
+    expect(r.questions[0]!.passageId).toBe("a");
+    expect(systems[1]).toMatch(/ÚNICAMENTE con el objeto JSON/);
+    await expect(ai.activity({ ctx: {}, kind: "fiction", lang: "es", chapterIdx: 0, passages, maxQuestions: 3 })).rejects.toMatchObject({ code: "ai_invalid_output" });
+    expect(new AppErr("ai_invalid_output", "x").status).toBe(502);
+  });
+});

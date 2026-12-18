@@ -1,6 +1,8 @@
 import { AppError } from "../errors";
 import { recordMetric } from "../metrics";
-import { activitySchema, answerSchema, checkTranslation, extractJson, translateSchema } from "./validate";
+import { checkTranslation, extractJson, normalizeActivity, normalizeAnswer, normalizeTranslation } from "./validate";
+
+const FORMAT_RETRY = "IMPORTANTE: tu respuesta anterior no se pudo leer. Responde ÚNICAMENTE con el objeto JSON pedido, sin texto antes ni después, sin markdown y con las claves exactas indicadas.";
 import { activitySystem, answerSystem, passagesBlock, refMap, translateSystem } from "./prompts";
 import type {
   ActivityRequest,
@@ -247,6 +249,22 @@ export class FreeAiText implements TextAI {
     return { available: true, ids, status: res.status };
   }
 
+  /**
+   * Pide al modelo y lee su JSON. Si el formato no sirve, repite UNA vez con un recordatorio estricto
+   * (con la ruta automática suele responder otro modelo). Luego, error claro y sin cobrar cupo.
+   */
+  private async chatParsed<T>(system: string, user: string, op: string, parse: (raw: unknown) => T, failMessage: string): Promise<{ value: T; model: string }> {
+    for (let i = 0; ; i++) {
+      const { content, model } = await this.chat(i === 0 ? system : `${system}\n${FORMAT_RETRY}`, user, op);
+      try {
+        return { value: parse(extractJson(content)), model };
+      } catch {
+        await recordMetric("ai.invalid_output", 1, { op, provider: "freeai", model: model || "(ninguno)", attempt: i + 1 });
+        if (i >= 1) throw new AppError("ai_invalid_output", failMessage);
+      }
+    }
+  }
+
   async answer(req: AnswerRequest): Promise<AnswerResult> {
     const byRef = refMap(req.passages);
     const history = req.history
@@ -254,13 +272,7 @@ export class FreeAiText implements TextAI {
       .map((m) => `${m.role === "user" ? "Lector" : "Asistente"}: ${m.content}`)
       .join("\n");
     const user = [passagesBlock(byRef), history ? `\nConversación previa:\n${history}` : "", `\nPregunta del lector:\n${req.question}`].join("\n");
-    const { content, model } = await this.chat(answerSystem(req.lang, req.mode), user, "answer");
-    let parsed;
-    try {
-      parsed = answerSchema.parse(extractJson(content));
-    } catch {
-      throw new AppError("ai_invalid_output", "La respuesta de IA no tuvo un formato válido.");
-    }
+    const { value: parsed, model } = await this.chatParsed(answerSystem(req.lang, req.mode), user, "answer", normalizeAnswer, "La IA respondió con un formato que no se pudo usar. Vuelve a intentarlo; no se descontó de tu cupo.");
     const ids = parsed.citations.map((r) => byRef.get(r)?.id).filter((x): x is string => !!x);
     const abstained = parsed.abstain || !parsed.answer.trim() || ids.length === 0;
     return { answer: abstained ? "" : parsed.answer.trim(), citationIds: abstained ? [] : [...new Set(ids)], abstained, model, simulated: false };
@@ -268,38 +280,43 @@ export class FreeAiText implements TextAI {
 
   async activity(req: ActivityRequest): Promise<ActivityResult> {
     const byRef = refMap(req.passages);
-    const { content, model } = await this.chat(activitySystem(req.kind, req.lang, req.maxQuestions), passagesBlock(byRef), "activity");
-    let parsed;
-    try {
-      parsed = activitySchema.parse(extractJson(content));
-    } catch {
-      throw new AppError("ai_invalid_output", "La actividad generada no tuvo un formato válido.");
-    }
-    const questions = parsed.questions
-      .filter((q) => q.correct < q.options.length && byRef.has(q.citation))
-      .slice(0, req.maxQuestions)
-      .map((q, i) => ({
+    const { value: questions, model } = await this.chatParsed(
+      activitySystem(req.kind, req.lang, req.maxQuestions),
+      passagesBlock(byRef),
+      "activity",
+      (raw) => {
+        const r = normalizeActivity(raw, byRef.size, req.maxQuestions);
+        // Forma irreconocible, o propuso preguntas y ninguna se pudo usar: salida inválida (se reintenta).
+        // Solo una lista vacía explícita significa «no hay material suficiente».
+        if (r.offered === null || (r.offered > 0 && r.questions.length === 0)) throw new Error("actividad inválida");
+        return r.questions;
+      },
+      "La IA devolvió la actividad con un formato que no se pudo usar. Vuelve a intentarlo; no se descontó de tu cupo.",
+    );
+    return {
+      questions: questions.map((q, i) => ({
         id: `q${i + 1}`,
         prompt: q.prompt,
         options: q.options,
         correct: q.correct,
         explanation: q.explanation,
         passageId: byRef.get(q.citation)!.id,
-      }));
-    return { questions, model, simulated: false };
+      })),
+      model,
+      simulated: false,
+    };
   }
 
   async translate(req: TranslateRequest): Promise<TranslateResult> {
     const refs = req.items.map((it, i) => ({ ref: `T${i + 1}`, ...it }));
     const user = refs.map((r) => `<t id="${r.ref}">\n${r.text}\n</t>`).join("\n");
-    const { content, model } = await this.chat(translateSystem(req.sourceLang, req.targetLang, req.glossary), user, "translate");
-    let parsed;
-    try {
-      parsed = translateSchema.parse(extractJson(content));
-    } catch {
-      throw new AppError("ai_invalid_output", "La traducción no tuvo un formato válido.");
-    }
-    const byRef = new Map(parsed.items.map((i) => [i.id, i.text]));
+    const { value: byRef, model } = await this.chatParsed(
+      translateSystem(req.sourceLang, req.targetLang, req.glossary),
+      user,
+      "translate",
+      normalizeTranslation,
+      "La traducción llegó con un formato que no se pudo usar.",
+    );
     const items = refs
       .filter((r) => checkTranslation(r.text, byRef.get(r.ref), req.glossary).ok)
       .map((r) => ({ id: r.id, text: byRef.get(r.ref)!.trim() }));
