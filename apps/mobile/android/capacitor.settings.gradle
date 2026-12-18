@@ -7,10 +7,10 @@ include ':capacitor-community-admob'
 project(':capacitor-community-admob').projectDir = new File('../../../node_modules/.pnpm/@capacitor-community+admob@9.1.0_@capacitor+core@9.2.0/node_modules/@capacitor-community/admob/android')
 
 include ':capacitor-community-speech-recognition'
-project(':capacitor-community-speech-recognition').projectDir = new File('../../../node_modules/.pnpm/@capacitor-community+speech-recognition@9.0.0_@capacitor+core@9.2.0/node_modules/@capacitor-community/speech-recognition/android')
+project(':capacitor-community-speech-recognition').projectDir = new File('../../../node_modules/.pnpm/@capacitor-community+speech_8644535816a369a53e58f0720950d171/node_modules/@capacitor-community/speech-recognition/android')
 
 include ':capacitor-community-text-to-speech'
-project(':capacitor-community-text-to-speech').projectDir = new File('../../../node_modules/.pnpm/@capacitor-community+text-to-speech@9.0.0_@capacitor+core@9.2.0/node_modules/@capacitor-community/text-to-speech/android')
+project(':capacitor-community-text-to-speech').projectDir = new File('../../../node_modules/.pnpm/@capacitor-community+text-t_7870f3724e2bc53ce401a623bd7a3883/node_modules/@capacitor-community/text-to-speech/android')
 
 include ':capacitor-app'
 project(':capacitor-app').projectDir = new File('../../../node_modules/.pnpm/@capacitor+app@9.0.2_@capacitor+core@9.2.0/node_modules/@capacitor/app/android')
