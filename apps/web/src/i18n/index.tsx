@@ -1,18 +1,13 @@
 "use client";
 import { createContext, useCallback, useContext } from "react";
-import { es, type MessageKey } from "./es";
-import { ptBR } from "./pt-BR";
+import { formatDate, formatLongDate, serverText, translate, type Locale, type MessageKey } from "./messages";
 
-export type Locale = "es" | "pt-BR";
+export { formatDate, formatLongDate, translate, type Locale, type MessageKey };
+
 const LocaleContext = createContext<Locale>("es");
 
 export function LocaleProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
   return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;
-}
-
-export function translate(locale: Locale, key: MessageKey, vars?: Record<string, string | number>): string {
-  const raw = (locale === "pt-BR" ? ptBR[key] : undefined) ?? es[key] ?? key;
-  return vars ? raw.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? "")) : raw;
 }
 
 export function useT() {
@@ -24,6 +19,10 @@ export function useLocale() {
   return useContext(LocaleContext);
 }
 
-export function formatDate(iso: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(iso));
+/** Texto del servidor (solo en español) con alternativa traducida. */
+export function useServerText() {
+  const locale = useContext(LocaleContext);
+  return useCallback((message: string | null | undefined, fallback: MessageKey) => serverText(locale, message, fallback), [locale]);
 }
+
+export { Rich } from "./Rich";

@@ -16,7 +16,7 @@ import {
 } from "@libro-vivo/core/client";
 import { api, ApiError, newKey } from "@/lib/api";
 import { canRecordInBrowser, loadSpeechRecognition, nativeDictationAvailable, speechEngine } from "@/lib/voice";
-import { formatDate, useLocale, useT } from "@/i18n";
+import { formatDate, useLocale, useServerText, useT } from "@/i18n";
 import { Header, Notice, Sheet } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
 import { Icon } from "@/components/Icon";
@@ -71,6 +71,7 @@ function Message({ m, bookId, t, sim, engine }: { m: MessageDto; bookId: string;
 function Conversation() {
   const t = useT();
   const locale = useLocale();
+  const st = useServerText();
   const { id } = useParams<{ id: string }>();
   const search = useSearchParams();
   const [conv, setConv] = useState<ConversationDto | null>(null);
@@ -317,7 +318,7 @@ function Conversation() {
         {!conv.ai.available && conv.ai.needsConsent ? <AiConsentCard onAccepted={load} /> : null}
         {!conv.ai.available && !conv.ai.needsConsent ? (
           <Notice>
-            <strong>{t("chat.unavailable")}.</strong> {conv.ai.message}
+            <strong>{t("chat.unavailable")}.</strong> {st(conv.ai.message, "chat.unavailableGeneric")}
           </Notice>
         ) : null}
 

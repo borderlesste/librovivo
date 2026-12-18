@@ -22,12 +22,14 @@ export function contentTokens(text: string): string[] {
 /** Idioma probable de una pregunta corta; si no hay señales usa el idioma de la interfaz. */
 export function guessQuestionLang(text: string, fallback: string): string {
   const t = ` ${text.toLowerCase()} `;
-  const score = { es: 0, en: 0, "pt-BR": 0 } as Record<string, number>;
+  const score = { es: 0, en: 0, "pt-BR": 0, fr: 0 } as Record<string, number>;
   if (/[¿¡ñ]/.test(t)) score.es! += 3;
-  if (/[ãõç]/.test(t)) score["pt-BR"]! += 3;
+  if (/[ãõ]/.test(t)) score["pt-BR"]! += 3;
+  if (/[èêëàâîïôûùœ]/.test(t)) score.fr! += 3;
   for (const w of [" qué ", " por qué ", " cómo ", " quién ", " dónde ", " cuál ", " cuándo ", " el ", " los ", " las ", " del ", " es ", " una "]) if (t.includes(w)) score.es!++;
   for (const w of [" what ", " why ", " who ", " how ", " where ", " which ", " when ", " the ", " does ", " did ", " is ", " was "]) if (t.includes(w)) score.en!++;
   for (const w of [" o que ", " por que ", " quem ", " onde ", " qual ", " quando ", " você ", " não ", " os ", " das ", " dos ", " uma "]) if (t.includes(w)) score["pt-BR"]!++;
+  for (const w of [" qu'est-ce ", " pourquoi ", " comment ", " qui ", " où ", " quel ", " quelle ", " quand ", " le ", " les ", " des ", " est-ce ", " une ", " dans "]) if (t.includes(w)) score.fr!++;
   const best = Object.entries(score).sort((a, b) => b[1] - a[1])[0]!;
   return best[1] > 0 ? best[0] : fallback;
 }

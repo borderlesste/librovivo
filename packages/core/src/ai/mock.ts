@@ -35,7 +35,7 @@ export class MockText implements TextAI {
       if (!p) return { answer: "", citationIds: [], abstained: true, model: "mock", simulated: true };
       const block = byAnchor.get(p.anchor);
       const text = this.render(block, p.text, req.lang);
-      const prefix = req.lang === "en" ? "This passage says that" : req.lang === "pt-BR" ? "Este trecho diz que" : "Este pasaje cuenta que";
+      const prefix = req.lang === "en" ? "This passage says that" : req.lang === "pt-BR" ? "Este trecho diz que" : req.lang === "fr" ? "Ce passage raconte que" : "Este pasaje cuenta que";
       return { answer: `${prefix}: «${text}»`, citationIds: [p.id], abstained: false, model: "mock", simulated: true };
     }
     if (q.length === 0) return { answer: "", citationIds: [], abstained: true, model: "mock", simulated: true };

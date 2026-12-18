@@ -8,6 +8,7 @@ export * from "./reading/intervals";
 export * from "./library/grouping";
 export * from "./epub/parse";
 export * from "./epub/lang";
+export * from "./i18n/locale";
 export * as ai from "./ai";
 export { resolveTextAi, setTextAiForTests } from "./ai";
 export * from "./jobs/queue";

@@ -253,5 +253,7 @@ dialog.sheet .sheet-body { padding: 20px; display: flex; flex-direction: column;
 .legal p, .legal li { line-height: 1.6; }
 .legal table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .legal th, .legal td { text-align: left; vertical-align: top; padding: 8px 6px; border-top: 1px solid var(--line); }
+.lang-switch { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; max-width: 760px; margin: 10px auto 0; padding: 0 16px; }
+.lang-switch a, .lang-switch strong { white-space: nowrap; }
 .legal-links { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
 .report-reasons { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; }

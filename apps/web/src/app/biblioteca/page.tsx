@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { groupLibrary, type LibraryDto, type ProgressFilter } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
-import { formatDate, useLocale, useT } from "@/i18n";
+import { formatDate, useLocale, useServerText, useT } from "@/i18n";
 import { Cover, Header, Notice, ProgressBar } from "@/components/ui";
 import { AdBanner } from "@/components/AdBanner";
 import { ImportDialog } from "./ImportDialog";
@@ -14,6 +14,7 @@ type Book = LibraryDto["books"][number];
 export default function LibraryPage() {
   const t = useT();
   const locale = useLocale();
+  const st = useServerText();
   const [data, setData] = useState<LibraryDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -111,7 +112,7 @@ export default function LibraryPage() {
           <div style={{ marginTop: 12 }}>
             <Notice>
               {activeFull
-                ? `Tienes ${data.quota.activeBooks.used} de ${data.quota.activeBooks.limit} libros propios activos. Elimina uno para importar otro.`
+                ? t("lib.activeFull", { u: data.quota.activeBooks.used, l: data.quota.activeBooks.limit })
                 : t("quota.exhausted", { d: formatDate(data.quota.resetAt, locale) })}
             </Notice>
           </div>
@@ -134,14 +135,14 @@ export default function LibraryPage() {
             <hr className="divider" />
             <h3>{t("lib.samples")}</h3>
             <p className="small muted" style={{ margin: 0 }}>
-              Libros ficticios de demostración. No usan tu cupo de importación.
+              {t("lib.samplesNote")}
             </p>
             <div className="row">
               <button className="btn btn-mint" disabled={busyId !== null} onClick={() => addSample("isla-faros")}>
-                La isla de los faros (ficción, inglés)
+                La isla de los faros ({t("lib.sampleIslandDesc")})
               </button>
               <button className="btn btn-mint" disabled={busyId !== null} onClick={() => addSample("primer-huerto")}>
-                Tu primer huerto (manual, portugués)
+                Tu primer huerto ({t("lib.sampleGardenDesc")})
               </button>
             </div>
           </section>
@@ -248,7 +249,7 @@ export default function LibraryPage() {
                               ) : (
                                 <>
                                   <span className="badge danger">{t("lib.failed")}</span>
-                                  <span className="small muted">{b.errorMessage}</span>
+                                  <span className="small muted">{st(b.errorMessage, "lib.importFailedGeneric")}</span>
                                   <span className="row">
                                     {b.retryable ? (
                                       <button className="btn btn-sm" disabled={busyId === b.id} onClick={() => retry(b)}>

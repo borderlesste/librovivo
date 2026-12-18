@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { getConfig } from "../config";
 import { one, type Queryable } from "../db";
 import { AppError } from "../errors";
+import { DEFAULT_UI_LOCALE, isUiLocale, normalizeUiLocale, type UiLocale } from "../i18n/locale";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -36,17 +37,23 @@ function normalizeEmail(email: string): string {
   return e;
 }
 
-export async function register(q: Queryable, emailIn: string, password: string): Promise<Account> {
+export async function register(q: Queryable, emailIn: string, password: string, uiLocale?: string | null): Promise<Account> {
   const email = normalizeEmail(emailIn);
   if (typeof password !== "string" || password.length < 8 || password.length > 200) {
     throw new AppError("invalid_input", "La contraseña debe tener al menos 8 caracteres.");
   }
   const hash = await hashPassword(password);
-  const row = await one<Account>(
-    q,
-    "insert into accounts(email, password_hash) values ($1, $2) on conflict (email) do nothing returning id, email, ui_locale, audience",
-    [email, hash],
-  );
+  const sql =
+    "insert into accounts(email, password_hash, ui_locale) values ($1, $2, $3) on conflict (email) do nothing returning id, email, ui_locale, audience";
+  const locale = normalizeUiLocale(uiLocale) ?? DEFAULT_UI_LOCALE;
+  let row: Account | undefined;
+  try {
+    row = await one<Account>(q, sql, [email, hash, locale]);
+  } catch (err) {
+    // Base sin la migración 0006 (solo admite es y pt-BR): registrar en español en vez de fallar.
+    if ((err as { code?: string }).code !== "23514" || locale === DEFAULT_UI_LOCALE) throw err;
+    row = await one<Account>(q, sql, [email, hash, DEFAULT_UI_LOCALE]);
+  }
   if (!row) throw new AppError("conflict", "Ya existe una cuenta con ese correo.");
   return row;
 }
@@ -87,4 +94,11 @@ export async function accountFromSession(q: Queryable, token: string | undefined
 export async function logout(q: Queryable, token: string | undefined | null): Promise<void> {
   if (!token) return;
   await q.query("delete from sessions where token_hash = $1", [sha256(token)]);
+}
+
+/** Idioma de la interfaz (Ajustes → Idioma). También decide el idioma de respuestas, sugerencias y actividades. */
+export async function setUiLocale(q: Queryable, accountId: string, locale: unknown): Promise<UiLocale> {
+  if (!isUiLocale(locale)) throw new AppError("invalid_input", "Idioma no disponible.");
+  await q.query("update accounts set ui_locale = $2 where id = $1 and deleted_at is null", [accountId, locale]);
+  return locale;
 }

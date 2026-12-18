@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { Notice } from "@/components/ui";
+import { useT } from "@/i18n";
 
 /**
  * Formulario de eliminación de cuenta.
@@ -9,6 +10,7 @@ import { Notice } from "@/components/ui";
  * - mode "app": dentro de Ajustes, la sesión identifica la cuenta y se pide solo la contraseña.
  */
 export function DeleteAccountForm({ mode = "web", onCancel }: { mode?: "web" | "app"; onCancel?: () => void }) {
+  const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState(false);
@@ -27,7 +29,7 @@ export function DeleteAccountForm({ mode = "web", onCancel }: { mode?: "web" | "
       setDone(true);
       setPassword("");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Algo salió mal. Inténtalo de nuevo.");
+      setError(err instanceof ApiError ? err.message : t("common.errorRetry"));
     } finally {
       setBusy(false);
     }
@@ -37,10 +39,10 @@ export function DeleteAccountForm({ mode = "web", onCancel }: { mode?: "web" | "
     return (
       <div className="stack">
         <Notice kind="info">
-          Tu cuenta quedó eliminada. Los libros y demás datos se están borrando y desaparecerán en unos minutos. Gracias por haber usado Libro Vivo.
+          {t("delForm.done")}
         </Notice>
         <a className="btn btn-block" href="/acceso">
-          Ir al inicio
+          {t("delForm.goHome")}
         </a>
       </div>
     );
@@ -49,30 +51,30 @@ export function DeleteAccountForm({ mode = "web", onCancel }: { mode?: "web" | "
   return (
     <form className="card stack" onSubmit={submit} aria-labelledby="del-form-title">
       <h2 id="del-form-title" style={{ marginTop: 0 }}>
-        {mode === "app" ? "Eliminar cuenta" : "Eliminar mi cuenta"}
+        {mode === "app" ? t("delForm.titleApp") : t("delForm.titleWeb")}
       </h2>
       {mode === "web" ? (
         <label className="field">
-          Correo de la cuenta
+          {t("delForm.email")}
           <input type="email" autoComplete="email" required maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
       ) : null}
       <label className="field">
-        {mode === "app" ? "Escribe tu contraseña para confirmar" : "Contraseña"}
+        {mode === "app" ? t("delForm.passwordApp") : t("delForm.password")}
         <input type="password" autoComplete="current-password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       <label className="checkbox">
         <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
-        <span>Entiendo que se borrarán mi cuenta, mis libros y todo mi progreso, y que no se puede deshacer.</span>
+        <span>{t("delForm.confirm")}</span>
       </label>
       {error ? <Notice kind="error">{error}</Notice> : null}
       <div className="row">
         <button className="btn btn-danger" disabled={busy || !confirm || !password || (mode === "web" && !email)}>
-          {busy ? "Eliminando…" : "Eliminar cuenta definitivamente"}
+          {busy ? t("delForm.deleting") : t("delForm.submit")}
         </button>
         {onCancel ? (
           <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Cancelar
+            {t("common.cancel")}
           </button>
         ) : null}
       </div>

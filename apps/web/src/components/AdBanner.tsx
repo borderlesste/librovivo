@@ -153,7 +153,7 @@ export function AdBanner({ onShown }: { onShown?: () => void }) {
       <div className="ad-body">
         <div className="ad-art" aria-hidden="true" />
         <div>
-          <strong>Anuncio de prueba</strong>
+          <strong>{t("ads.demoTitle")}</strong>
           <div className="small muted">{t("ads.demo")}</div>
         </div>
       </div>

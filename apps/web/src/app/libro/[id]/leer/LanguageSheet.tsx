@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LANG_NAMES, type BookDetailDto, type EstimateDto, type TranslationDto } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
-import { formatDate, useLocale, useT } from "@/i18n";
+import { formatDate, useLocale, useServerText, useT } from "@/i18n";
 import { Notice, Sheet } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
 import { Icon } from "@/components/Icon";
@@ -34,6 +34,7 @@ export function LanguageSheet({
 }) {
   const t = useT();
   const locale = useLocale();
+  const st = useServerText();
   const [target, setTarget] = useState<string>("");
   const [estimate, setEstimate] = useState<EstimateDto | null>(null);
   const [tr, setTr] = useState<TranslationDto | null>(null);
@@ -132,10 +133,10 @@ export function LanguageSheet({
       <h2 id="lang-title">Aa · {t("reader.lang")}</h2>
       <div className="row">
         <span>{t("reader.fontSize")}</span>
-        <button className="btn btn-sm" onClick={() => onFont(-1)} disabled={fontStep === 0} aria-label="Reducir letra">
+        <button className="btn btn-sm" onClick={() => onFont(-1)} disabled={fontStep === 0} aria-label={t("reader.fontSmaller")}>
           A−
         </button>
-        <button className="btn btn-sm" onClick={() => onFont(1)} disabled={fontStep >= fontSteps - 1} aria-label="Aumentar letra">
+        <button className="btn btn-sm" onClick={() => onFont(1)} disabled={fontStep >= fontSteps - 1} aria-label={t("reader.fontBigger")}>
           A+
         </button>
       </div>
@@ -168,18 +169,18 @@ export function LanguageSheet({
             </select>
           </label>
           {estimate && !estimate.aiAvailable && estimate.aiNeedsConsent ? <AiConsentCard compact onAccepted={() => void refresh()} /> : null}
-          {estimate && !estimate.aiAvailable && !estimate.aiNeedsConsent ? <Notice>{estimate.aiMessage}</Notice> : null}
+          {estimate && !estimate.aiAvailable && !estimate.aiNeedsConsent ? <Notice>{st(estimate.aiMessage, "chat.unavailableGeneric")}</Notice> : null}
           {tr ? (
             <div className="card stack" style={{ gap: 8 }}>
               <div>
-                Capítulo {chapterIdx + 1}: <span className={`badge ${tr.status === "error" ? "danger" : tr.status === "partial" ? "warn" : ""}`}>{statusLabel}</span>
+                {t("reader.chapterN", { n: chapterIdx + 1 })}: <span className={`badge ${tr.status === "error" ? "danger" : tr.status === "partial" ? "warn" : ""}`}>{statusLabel}</span>
                 {tr.partial && tr.status !== "partial" ? <span className="badge warn"> {t("tr.status.partial")}</span> : null}
               </div>
-              {tr.errorMessage ? <span className="small muted">{tr.errorMessage}</span> : null}
+              {tr.errorMessage ? <span className="small muted">{st(tr.errorMessage, "tr.errorGeneric")}</span> : null}
               <div className="row">
                 {["available", "partial"].includes(tr.status) ? (
                   <button className="btn btn-primary btn-sm" onClick={() => onShowTranslated(target)}>
-                    Ver traducción
+                    {t("tr.view")}
                   </button>
                 ) : null}
                 {working ? (
@@ -207,7 +208,7 @@ export function LanguageSheet({
               ) : (
                 <>
                   <Notice>
-                    {t("tr.notFits")} Se renueva el {formatDate(estimate.resetAt, locale)}.
+                    {t("tr.notFits")} {t("tr.renews", { d: formatDate(estimate.resetAt, locale) })}
                   </Notice>
                   {estimate.suggestedRange ? (
                     <button className="btn btn-primary" onClick={() => translate({ start: estimate.suggestedRange!.start, end: estimate.suggestedRange!.end })} disabled={busy}>
@@ -227,14 +228,14 @@ export function LanguageSheet({
                 <li key={g.source}>
                   «{g.source}» → «{g.target}»{" "}
                   <button className="btn-link" onClick={() => removeTerm(g.source)}>
-                    Quitar
+                    {t("tr.glossaryRemove")}
                   </button>
                 </li>
               ))}
             </ul>
             <form className="row" onSubmit={addTerm}>
-              <input type="text" placeholder="Término original" value={gSource} onChange={(e) => setGSource(e.target.value)} style={{ flex: 1, minWidth: 120 }} aria-label="Término original" />
-              <input type="text" placeholder="Traducción" value={gTarget} onChange={(e) => setGTarget(e.target.value)} style={{ flex: 1, minWidth: 120 }} aria-label="Traducción" />
+              <input type="text" placeholder={t("tr.glossarySource")} value={gSource} onChange={(e) => setGSource(e.target.value)} style={{ flex: 1, minWidth: 120 }} aria-label={t("tr.glossarySource")} />
+              <input type="text" placeholder={t("tr.glossaryTarget")} value={gTarget} onChange={(e) => setGTarget(e.target.value)} style={{ flex: 1, minWidth: 120 }} aria-label={t("tr.glossaryTarget")} />
               <button className="btn btn-sm" disabled={!gSource.trim() || !gTarget.trim()}>
                 {t("tr.glossaryAdd")}
               </button>

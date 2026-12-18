@@ -6,6 +6,7 @@ export * from "./reading/intervals";
 export * from "./reading/speech";
 export * from "./reading/voice-native";
 export { LANG_NAMES, normalizeLang } from "./epub/lang";
+export * from "./i18n/locale";
 export type { LibraryDto, CategoryDto } from "./services/library";
 export type { BookDetailDto, ChapterContentDto, PassageDto, ProgressDto, ChapterDto } from "./services/reading";
 export type { ConversationDto, MessageDto, CitationDto } from "./services/chat";

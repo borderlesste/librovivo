@@ -14,7 +14,7 @@
     "worker": "pnpm --filter @libro-vivo/worker start",
     "build": "pnpm --filter @libro-vivo/web build",
     "start": "pnpm --filter @libro-vivo/web start",
-    "test": "pnpm --filter @libro-vivo/core test",
+    "test": "pnpm --filter @libro-vivo/core test && pnpm --filter @libro-vivo/web test",
     "typecheck": "pnpm -r typecheck",
     "e2e": "python tests/e2e/recorrido.py",
     "freeai:modelos": "pnpm --filter @libro-vivo/core run freeai:modelos",

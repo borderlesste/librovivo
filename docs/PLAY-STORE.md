@@ -14,7 +14,11 @@ Basado en la sección 7 de la especificación v1.3. Nada se subió a Play Consol
     - Si Play Console pregunta por el uso del micrófono, la justificación es: «Dictar preguntas al libro; solo al pulsar el micrófono, máximo 30 segundos, el audio no se guarda».
     - Si algún día se activa la transcripción en nuestro servidor (`TRANSCRIPTION_PROVIDER`), el audio sí pasaría por nuestros servidores aunque no se guarde: entonces hay que declarar «Grabaciones de voz o sonido» como recogidas y tratadas de forma efímera. Hoy solo existe la demostración para los libros de muestra en el navegador; la app de Android nunca la usa.
 6. Texto de ficha: describir el producto como **gratis con anuncios** cuando estén activos; no mostrar precio, suscripción ni checkout. Completar la declaración «Contiene anuncios» y la sección de seguridad de los datos.
-7. Localizar ficha y capturas por mercado; preparar pt-BR para Brasil cuando la interfaz esté traducida y revisada.
+7. Localizar ficha y capturas por mercado. La interfaz ya está en español, inglés, francés y portugués (Brasil) desde el 18-12-2026; falta traducir el texto de la ficha y hacer capturas por idioma.
+7b. **URL de privacidad y eliminación de cuenta** (declaradas en Play Console; detalles en `docs/PRIVACIDAD-Y-ELIMINACION.md`):
+    - Contenido de la app → Política de privacidad: https://web-gamma-mauve-36.vercel.app/privacidad
+    - Seguridad de los datos → URL para solicitar que se elimine la cuenta: https://web-gamma-mauve-36.vercel.app/eliminar-cuenta
+    - Ambas eligen el idioma del navegador; con `?lang=es|en|fr|pt-BR` se fija uno. Antes de enviar a revisión, falta `PRIVACY_CONTACT_EMAIL` en Vercel (hoy muestran «[correo de privacidad pendiente]»). Si se cambia a un dominio propio, actualizar ambas URL en Play Console.
 8. Nombre comercial (decisión del dueño, 18-12-2026): **«Nexovax Libro Vivo»** como título de la ficha de Play y nombre de la app en AdMob. En el teléfono, bajo el ícono, se mantiene «Libro Vivo».
 
 Como referencia visual de la app web actual, `tests/e2e/recorrido.py` genera capturas en `tests/e2e/capturas/` (no sirven como capturas de Play porque no son del cliente Android).

@@ -351,7 +351,7 @@ function Reader() {
 
   const [reported, setReported] = useState(false);
   async function report(passageId: string) {
-    if (!content?.translation || !window.confirm("¿Reportar esta traducción como incorrecta?")) return;
+    if (!content?.translation || !window.confirm(t("reader.reportConfirm"))) return;
     await api(`/translations/${content.translation.id}/report`, { body: { passageId, reason: "otro" } }).catch(() => undefined);
     setReported(true);
   }
@@ -424,7 +424,7 @@ function Reader() {
           <div style={{ minWidth: 0 }}>
             <h1 style={{ fontSize: "1.5rem" }}>{content.chapter.title}</h1>
             <span className="small muted">
-              Capítulo {content.chapter.idx + 1} · {t("lib.read", { p: percent })}
+              {t("reader.chapterN", { n: content.chapter.idx + 1 })} · {t("lib.read", { p: percent })}
             </span>
           </div>
           <div className="row" style={{ flexWrap: "nowrap" }}>
@@ -465,7 +465,7 @@ function Reader() {
         ) : null}
         {viewLang && !content.translation ? (
           <Notice>
-            Este capítulo aún no está traducido.{" "}
+            {t("reader.notTranslated")}{" "}
             <button className="btn-link" onClick={() => setLangOpen(true)}>
               {t("tr.translateChapter")}
             </button>
@@ -479,10 +479,10 @@ function Reader() {
           </p>
         ) : null}
 
-        {reported ? <Notice kind="info">Gracias: revisaremos esa traducción.</Notice> : null}
+        {reported ? <Notice kind="info">{t("reader.reportThanks")}</Notice> : null}
         {citation ? (
           <Notice kind="info">
-            <strong>{t("reader.citation")}.</strong> Tu punto de lectura no cambia.
+            <strong>{t("reader.citation")}.</strong> {t("reader.citationNote")}
           </Notice>
         ) : null}
 
@@ -613,11 +613,11 @@ function Reader() {
             ) : null}
             {!endPanel && !selection ? (
               <p id="explain-hint" className="sr-only">
-                Selecciona un fragmento del texto para explicarlo.
+                {t("reader.selectHint")}
               </p>
             ) : null}
             {!endPanel ? (
-              <nav className="reader-bar" aria-label="Páginas">
+              <nav className="reader-bar" aria-label={t("reader.pages")}>
                 <button className="btn-link with-icon" onClick={prev} disabled={pageIdx === 0 && content.chapter.idx === 0}>
                   <Icon name="back" size={18} />
                   {t("reader.prev")}
@@ -696,17 +696,17 @@ function Reader() {
             {t("reader.search")}
           </label>
           <input id="book-search" type="search" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} />
-          <button className="btn btn-sm">Buscar</button>
+          <button className="btn btn-sm">{t("reader.searchButton")}</button>
         </form>
         <p className="small muted" style={{ margin: 0 }}>
-          Ir a un resultado no marca nada como leído.
+          {t("reader.searchNote")}
         </p>
         <ul className="toc">
           {results.map((r) => (
             <li key={r.anchor}>
               <button onClick={() => goToChapter(r.chapterIdx, r.anchor)}>
                 <span>
-                  <span className="small muted">Capítulo {r.chapterIdx + 1}: </span>
+                  <span className="small muted">{t("reader.chapterN", { n: r.chapterIdx + 1 })}: </span>
                   {r.snippet}
                 </span>
               </button>

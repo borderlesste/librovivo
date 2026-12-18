@@ -13,10 +13,26 @@ Con la web publicada en `APP_BASE_URL` (por ejemplo, `https://librovivo.nexovax.
 
 Ambas páginas son públicas (sin iniciar sesión) y nombran la app y al desarrollador (Nexovax LLC), como pide Play.
 
+**URL declaradas hoy en Play Console** (despliegue de producción en Vercel, revisadas el 18-12-2026):
+
+| Página | URL (idioma automático) |
+| --- | --- |
+| Política de privacidad | https://web-gamma-mauve-36.vercel.app/privacidad |
+| Eliminar la cuenta | https://web-gamma-mauve-36.vercel.app/eliminar-cuenta |
+
+Las dos páginas están en español, inglés, francés y portugués (Brasil). El idioma se elige así: parámetro `?lang=` › idioma guardado en la cuenta › cookie `lv_lang` › `Accept-Language` del navegador › español. En Play Console basta la URL sin parámetro; para enlazar un idioma fijo:
+
+- `…/privacidad?lang=es`, `?lang=en`, `?lang=fr`, `?lang=pt-BR`
+- `…/eliminar-cuenta?lang=es`, `?lang=en`, `?lang=fr`, `?lang=pt-BR`
+
+Cada página lleva un selector de idioma y etiquetas `hreflang`. La versión en español de la política es la original y prevalece si hay diferencias. El texto de cada idioma está en `apps/web/src/app/privacidad/policy/` (un archivo por idioma, con una prueba que exige la misma estructura en los cuatro).
+
+**Pendiente en producción (18-12-2026):** las dos páginas muestran «[correo de privacidad pendiente]» porque falta `PRIVACY_CONTACT_EMAIL` en las variables de Vercel (entorno Production). Hay que añadirla y volver a desplegar.
+
 **Antes de publicar**, en el `.env` del servidor:
 
 - `PRIVACY_CONTACT_EMAIL`: correo de privacidad de Nexovax LLC. Si falta, las páginas muestran «[correo de privacidad pendiente]».
-- `PRIVACY_POLICY_DATE`: fecha de la versión vigente (AAAA-MM-DD). Cámbiala cada vez que cambies el texto de `apps/web/src/app/privacidad/page.tsx`.
+- `PRIVACY_POLICY_DATE`: fecha de la versión vigente (AAAA-MM-DD). Cámbiala cada vez que cambies el texto de la política (`apps/web/src/app/privacidad/policy/`, en los cuatro idiomas).
 
 La política declara: Google Analytics para Firebase, Firebase Crashlytics, Google AdMob (siempre no personalizado; formulario de consentimiento de Google donde la ley lo exige), FreeAI (solo con consentimiento), reconocimiento de voz nativo de Android (Libro Vivo recibe solo el texto), Supabase y Vercel. Si se añade o se quita un SDK o proveedor, hay que actualizar la política y la sección de Seguridad de los datos.
 
@@ -47,3 +63,5 @@ Cada respuesta de la conversación y cada actividad tiene un botón **Reportar**
 ## Migración
 
 `db/migrations/0005_eliminar_cuenta_y_reportes_ia.sql`: columna `accounts.deleted_at`, tipo de trabajo `purge_account` y tabla `ai_reports` (con RLS activado, igual que las demás). Se aplica con `pnpm db:migrate`.
+
+`db/migrations/0006_idiomas_interfaz.sql` (18-12-2026): amplía `accounts.ui_locale` a `es`, `en`, `fr` y `pt-BR`. **Hay que aplicarla en Supabase (`pnpm db:migrate`) antes de desplegar** la versión con los cuatro idiomas; sin ella, elegir inglés o francés en Ajustes da error y las cuentas nuevas se registran en español (el registro no falla).

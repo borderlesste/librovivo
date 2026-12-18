@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ActivityDto, AnswerFeedback } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
-import { useT } from "@/i18n";
+import { useServerText, useT } from "@/i18n";
 import { Header, Notice } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
 import { Icon } from "@/components/Icon";
@@ -12,6 +12,7 @@ import { ReportAiButton } from "@/components/ReportAiButton";
 
 export default function ActivityPage() {
   const t = useT();
+  const st = useServerText();
   const router = useRouter();
   const { id, capitulo } = useParams<{ id: string; capitulo: string }>();
   const chapter = Number(capitulo);
@@ -101,7 +102,7 @@ export default function ActivityPage() {
           {act.needsConsent ? (
             <AiConsentCard onAccepted={() => setReloadKey((k) => k + 1)} />
           ) : (
-            <Notice>{act.message ?? "No hay material suficiente para una actividad."}</Notice>
+            <Notice>{st(act.message, "act.noMaterial")}</Notice>
           )}
           <Link className="btn btn-primary" href={nextHref}>
             {t("act.keepReading")}

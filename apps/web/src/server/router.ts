@@ -17,6 +17,7 @@ import {
   reading,
   reports,
   translation,
+  UI_LOCALE_COOKIE,
   voice,
   type Account,
 } from "@libro-vivo/core";
@@ -82,7 +83,7 @@ onPublic("POST", "/auth/register", async (req) => {
   // La edad es obligatoria al registrarse (normas de anuncios para menores).
   const age = b.age ?? (b.adult === true ? "adult" : undefined);
   if (age !== "adult" && age !== "minor") throw new AppError("invalid_input", "Indica si tienes 18 años o más.");
-  const acc = await auth.register(db, b.email, b.password);
+  const acc = await auth.register(db, b.email, b.password, typeof b.locale === "string" ? b.locale : null);
   await ads.setAudience(ctx(), acc.id, age);
   const { token, expiresAt } = await auth.createSession(db, acc.id);
   await setSessionCookie(token, expiresAt);
@@ -120,6 +121,13 @@ onPublic("POST", "/account/delete-request", async (req) => {
   // Si quien lo pide tenía la sesión abierta en este navegador, se cierra también.
   (await cookies()).delete(SESSION_COOKIE);
   return json(r);
+});
+
+// Idioma de la interfaz (Ajustes → Idioma): se guarda en la cuenta y en la cookie.
+on("PUT", "/account/locale", async (req, _p, acc) => {
+  const locale = await auth.setUiLocale(getDb(), acc.id, (await body(req)).locale);
+  (await cookies()).set(UI_LOCALE_COOKIE, locale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  return json({ locale });
 });
 
 on("GET", "/auth/me", async (_req, _p, acc) => json({ account: { id: acc.id, email: acc.email, uiLocale: acc.ui_locale, audience: acc.audience } }));

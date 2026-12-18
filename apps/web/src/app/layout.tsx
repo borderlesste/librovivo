@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { LocaleProvider, type Locale } from "@/i18n";
-import { currentAccount } from "@/server/http";
+import { LocaleProvider } from "@/i18n";
+import { translate } from "@/i18n/messages";
+import { requestLocale } from "@/server/locale";
 
-export const metadata: Metadata = {
-  title: "Libro Vivo",
-  description: "Lee, traduce y conversa con tus EPUB, sin perder el pasaje original.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await requestLocale();
+  return { title: "Libro Vivo", description: translate(locale, "app.tagline") };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -15,13 +16,12 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const acc = await currentAccount().catch(() => null);
-  const locale: Locale = acc?.ui_locale === "pt-BR" ? "pt-BR" : "es";
+  const locale = await requestLocale();
   return (
     <html lang={locale}>
       <body>
         <a href="#contenido" className="skip-link">
-          Saltar al contenido
+          {translate(locale, "nav.skip")}
         </a>
         <LocaleProvider locale={locale}>{children}</LocaleProvider>
       </body>

@@ -99,7 +99,7 @@ export default function BookPage() {
           <div className="stack" style={{ gap: 6, minWidth: 0 }}>
             <h1 style={{ fontSize: "1.7rem" }}>{book.title}</h1>
             {book.author ? <span className="muted">{book.author}</span> : null}
-            {book.isSample ? <span className="badge">{t("lib.sampleBadge")} · contenido ficticio</span> : null}
+            {book.isSample ? <span className="badge">{t("lib.sampleBadge")} · {t("book.sampleFictional")}</span> : null}
             <span className="small" style={{ color: "var(--green)" }}>
               {t("lib.read", { p: book.percent })}
             </span>

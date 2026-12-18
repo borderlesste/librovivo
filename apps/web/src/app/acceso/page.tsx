@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
+import { UI_LOCALE_NAMES, UI_LOCALES } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
-import { useT } from "@/i18n";
+import { useLocale, useT } from "@/i18n";
 import { Notice } from "@/components/ui";
 
 export default function AccessPage() {
   const t = useT();
+  const locale = useLocale();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,7 +20,7 @@ export default function AccessPage() {
     setBusy(true);
     setError(null);
     try {
-      await api(mode === "login" ? "/auth/login" : "/auth/register", { body: mode === "login" ? { email, password } : { email, password, age } });
+      await api(mode === "login" ? "/auth/login" : "/auth/register", { body: mode === "login" ? { email, password } : { email, password, age, locale } });
       window.location.href = "/biblioteca";
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("common.error"));
@@ -35,7 +37,7 @@ export default function AccessPage() {
       </div>
       <main id="contenido" className="page narrow">
         <div className="card stack">
-          <div className="tabs" role="tablist" aria-label="Acceso">
+          <div className="tabs" role="tablist" aria-label={t("auth.tabs")}>
             <button type="button" role="tab" className="chip" aria-selected={mode === "register"} aria-pressed={mode === "register"} onClick={() => setMode("register")}>
               {t("auth.register")}
             </button>
@@ -89,9 +91,22 @@ export default function AccessPage() {
           </form>
         </div>
         <p className="legal-links small" style={{ marginTop: 16 }}>
-          <a href="/privacidad">{t("auth.privacy")}</a>
-          <a href="/eliminar-cuenta">{t("auth.deleteAccount")}</a>
+          <a href={`/privacidad?lang=${locale}`}>{t("auth.privacy")}</a>
+          <a href={`/eliminar-cuenta?lang=${locale}`}>{t("auth.deleteAccount")}</a>
         </p>
+        <nav className="legal-links small" aria-label={t("lang.label")} style={{ marginTop: 8 }}>
+          {UI_LOCALES.map((l) =>
+            l === locale ? (
+              <strong key={l} lang={l} aria-current="page">
+                {UI_LOCALE_NAMES[l]}
+              </strong>
+            ) : (
+              <a key={l} href={`/acceso?lang=${l}`} lang={l} hrefLang={l}>
+                {UI_LOCALE_NAMES[l]}
+              </a>
+            ),
+          )}
+        </nav>
       </main>
     </>
   );

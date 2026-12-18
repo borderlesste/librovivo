@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { AdDecision, CategoryDto, ConsentDto, LibraryDto, QuotaSummary, Resource } from "@libro-vivo/core/client";
+import { UI_LOCALE_NAMES, UI_LOCALES, type AdDecision, type CategoryDto, type ConsentDto, type LibraryDto, type QuotaSummary, type Resource, type UiLocale } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
-import { formatDate, useLocale, useT } from "@/i18n";
+import { formatDate, formatLongDate, useLocale, useT } from "@/i18n";
 import { Header, Notice } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
 import { DeleteAccountForm } from "@/components/DeleteAccountForm";
@@ -63,6 +63,18 @@ export default function SettingsPage() {
     }
   }
 
+  async function changeLocale(next: UiLocale) {
+    if (next === locale) return;
+    setError(null);
+    try {
+      await api("/account/locale", { method: "PUT", body: { locale: next } });
+      // Recarga completa: el idioma lo decide el servidor (layout) y lo usan las respuestas de la IA.
+      window.location.reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("common.error"));
+    }
+  }
+
   async function logout() {
     await api("/auth/logout", { method: "POST", body: {} });
     window.location.href = "/acceso";
@@ -81,6 +93,23 @@ export default function SettingsPage() {
           <button className="btn" onClick={logout}>
             {t("auth.logout")}
           </button>
+        </section>
+
+        <section id="idioma" className="card stack" aria-labelledby="lang-title">
+          <h2 id="lang-title">{t("lang.label")}</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            {t("lang.settingsBody")}
+          </p>
+          <label className="sr-only" htmlFor="ui-locale">
+            {t("lang.label")}
+          </label>
+          <select id="ui-locale" value={locale} onChange={(e) => void changeLocale(e.target.value as UiLocale)}>
+            {UI_LOCALES.map((l) => (
+              <option key={l} value={l} lang={l}>
+                {UI_LOCALE_NAMES[l]}
+              </option>
+            ))}
+          </select>
         </section>
 
         <section className="card stack" aria-labelledby="quota-title">
@@ -108,7 +137,7 @@ export default function SettingsPage() {
                     {t("quota.activeBooks")}
                   </th>
                   <td style={{ textAlign: "right" }}>
-                    {quota.activeBooks.used} de {quota.activeBooks.limit}
+                    {t("settings.activeBooksValue", { u: quota.activeBooks.used, l: quota.activeBooks.limit })}
                   </td>
                 </tr>
               </tbody>
@@ -119,7 +148,7 @@ export default function SettingsPage() {
 
         <section className="card stack" aria-labelledby="cat-title">
           <h2 id="cat-title">{t("settings.categories")}</h2>
-          {cats.length === 0 ? <span className="small muted">Aún no creaste categorías propias.</span> : null}
+          {cats.length === 0 ? <span className="small muted">{t("settings.noCategories")}</span> : null}
           <ul style={{ listStyle: "none", padding: 0, margin: 0 }} className="stack">
             {cats.map((c) => (
               <li key={c.id} className="row" style={{ justifyContent: "space-between" }}>
@@ -137,7 +166,7 @@ export default function SettingsPage() {
                   <button
                     className="btn btn-sm btn-danger"
                     onClick={() => {
-                      if (window.confirm("Sus libros pasarán a «Sin categoría» sin perder el progreso.")) void run(() => api(`/categories/${c.id}`, { method: "DELETE" }));
+                      if (window.confirm(t("settings.deleteCategoryConfirm"))) void run(() => api(`/categories/${c.id}`, { method: "DELETE" }));
                     }}
                   >
                     {t("settings.delete")}
@@ -153,9 +182,9 @@ export default function SettingsPage() {
               void run(() => api("/categories", { body: { name: newCat } })).then(() => setNewCat(""));
             }}
           >
-            <input type="text" maxLength={40} placeholder="Nueva categoría" aria-label="Nueva categoría" value={newCat} onChange={(e) => setNewCat(e.target.value)} style={{ flex: 1 }} />
+            <input type="text" maxLength={40} placeholder={t("settings.newCategory")} aria-label={t("settings.newCategory")} value={newCat} onChange={(e) => setNewCat(e.target.value)} style={{ flex: 1 }} />
             <button className="btn btn-sm" disabled={newCat.trim().length < 2}>
-              Crear
+              {t("settings.create")}
             </button>
           </form>
         </section>
@@ -163,20 +192,19 @@ export default function SettingsPage() {
         {aiConsent?.required ? (
           aiConsent.given ? (
             <section id="ia" className="card stack" aria-labelledby="ia-title">
-              <h2 id="ia-title">IA en tus libros</h2>
+              <h2 id="ia-title">{t("settings.aiTitle")}</h2>
               <p style={{ margin: 0 }}>
-                Activa desde el {new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(aiConsent.givenAt!))}. Los fragmentos necesarios se envían a FreeAI
-                {aiConsent.routing === "auto" ? ", que elige automáticamente el modelo que responde" : ""}.
+                {t(aiConsent.routing === "auto" ? "settings.aiActiveAuto" : "settings.aiActive", { d: formatLongDate(aiConsent.givenAt!, locale) })}
               </p>
               <button
                 className="btn btn-danger"
                 onClick={() => {
-                  if (window.confirm("Desde ahora no se enviará nada de tus libros a FreeAI. Tus lecturas, respuestas y traducciones guardadas se conservan.")) {
+                  if (window.confirm(t("settings.aiRevokeConfirm"))) {
                     void run(() => api("/ai/consent", { method: "DELETE" }));
                   }
                 }}
               >
-                Retirar consentimiento
+                {t("settings.aiRevoke")}
               </button>
             </section>
           ) : (
@@ -248,7 +276,7 @@ export default function SettingsPage() {
         <section id="privacidad" className="card stack" aria-labelledby="priv-title">
           <h2 id="priv-title">{t("settings.privacy")}</h2>
           <p style={{ margin: 0 }}>{t("settings.privacyBody")}</p>
-          <a className="btn btn-sm" href="/privacidad">
+          <a className="btn btn-sm" href={`/privacidad?lang=${locale}`}>
             {t("settings.privacyPolicy")}
           </a>
         </section>

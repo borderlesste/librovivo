@@ -162,6 +162,8 @@ export async function suggestions(q: Queryable, book: BookRow, intervals: Interv
     const t = c.title;
     if (lang === "pt-BR") {
       out.push(kind === "manual" ? `Quais passos explica «${t}»?` : `O que acontece em «${t}»?`);
+    } else if (lang === "fr") {
+      out.push(kind === "manual" ? `Quelles étapes explique « ${t} » ?` : `Que se passe-t-il dans « ${t} » ?`);
     } else if (lang === "en") {
       out.push(kind === "manual" ? `What steps does “${t}” explain?` : `What happens in “${t}”?`);
     } else if (kind === "fiction") {

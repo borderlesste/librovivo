@@ -84,6 +84,7 @@ export const ABSTAIN_TEXT: Record<string, string> = {
   es: "No encuentro respaldo en lo que llevas leído.",
   en: "I can't find support for that in what you've read so far.",
   "pt-BR": "Não encontro respaldo no que você leu até agora.",
+  fr: "Je ne trouve rien qui le confirme dans ce que vous avez lu jusqu’ici.",
 };
 
 export function abstainText(lang: string): string {
