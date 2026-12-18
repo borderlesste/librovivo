@@ -13,6 +13,12 @@ importers:
       '@capacitor-community/admob':
         specifier: 9.1.0
         version: 9.1.0(@capacitor/core@9.2.0)
+      '@capacitor-community/speech-recognition':
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.2.0)
+      '@capacitor-community/text-to-speech':
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.2.0)
       '@capacitor/android':
         specifier: 9.2.0
         version: 9.2.0(@capacitor/core@9.2.0)
@@ -32,6 +38,12 @@ importers:
       '@capacitor-community/admob':
         specifier: 9.1.0
         version: 9.1.0(@capacitor/core@9.2.0)
+      '@capacitor-community/speech-recognition':
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.2.0)
+      '@capacitor-community/text-to-speech':
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.2.0)
       '@capacitor/core':
         specifier: 9.2.0
         version: 9.2.0
@@ -200,6 +212,16 @@ packages:
   '@capacitor-community/admob@9.1.0':
     resolution: {integrity: sha512-OXzXSImsFoivw7XRGJkwpguLwzFgKxQoyAWXlDTEBNnGN+d2n6NsuuYswx4vC1H9TbY6APUvuS6GI8YmVSosdA==}
     engines: {node: '>=24.0.0'}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
+
+  '@capacitor-community/speech-recognition@9.0.0':
+    resolution: {integrity: sha512-khdoOkvS+uc+j9KF2trG1uFNBk8zh96Uq4PWxkjc7/uLbX6tncY9PwOnHXsqPvufJcuLzBEknCvFkEfSdQHNzA==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
+
+  '@capacitor-community/text-to-speech@9.0.0':
+    resolution: {integrity: sha512-U7JytWOjtBqSsCsaiuxuKl4nAmYCajwFAax2YqEVYzBp3g5CpmSsOJDHsHnm7YUjOHcsNx7cNrJcZTX9F5D4HQ==}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
 
@@ -1827,6 +1849,14 @@ snapshots:
       '@webview-native-ui/engine': 1.2.1(@capacitor/core@9.2.0)
     transitivePeerDependencies:
       - '@ionic/core'
+
+  '@capacitor-community/speech-recognition@9.0.0(@capacitor/core@9.2.0)':
+    dependencies:
+      '@capacitor/core': 9.2.0
+
+  '@capacitor-community/text-to-speech@9.0.0(@capacitor/core@9.2.0)':
+    dependencies:
+      '@capacitor/core': 9.2.0
 
   '@capacitor/android@9.2.0(@capacitor/core@9.2.0)':
     dependencies:

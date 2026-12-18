@@ -38,6 +38,17 @@ function transcriber(): Transcriber | undefined {
 }
 
 /**
+ * Si el navegador puede preguntar por voz subiendo el audio para transcribirlo en el servidor.
+ * La demostración (mock) solo sirve para los libros de muestra. En la app de Android no se usa:
+ * el reconocimiento es el nativo del teléfono y el audio no llega a Libro Vivo.
+ */
+export function serverTranscriptionAvailable(book: { sample_key?: string | null }): boolean {
+  const t = transcriber();
+  if (!t) return false;
+  return t.simulated ? !!book.sample_key : true;
+}
+
+/**
  * Transcribe una pregunta grabada (máx. 30 s). El audio se procesa en memoria y no se guarda.
  * Siempre se devuelve el texto para que el usuario lo revise antes de enviarlo.
  */

@@ -9,6 +9,8 @@ android {
 
 dependencies {
     implementation project(':capacitor-community-admob')
+    implementation project(':capacitor-community-speech-recognition')
+    implementation project(':capacitor-community-text-to-speech')
 
 }
 

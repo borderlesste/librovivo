@@ -51,7 +51,8 @@ export default function PrivacyPage() {
             <strong>Firebase Crashlytics</strong>, que recogen datos técnicos del dispositivo, nunca el contenido de tus libros.
           </li>
           <li>
-            Las preguntas por voz en Android usan el <strong>reconocimiento de voz del sistema Android</strong>; Libro Vivo recibe solo el texto y no guarda grabaciones.
+            Las preguntas por voz en Android usan el <strong>reconocimiento de voz del sistema Android</strong> (normalmente de Google, que puede procesar el audio en sus
+            servidores); Libro Vivo recibe solo el texto y no graba ni guarda audio. La lectura en voz alta usa la voz del propio dispositivo.
           </li>
           <li>
             Puedes eliminar tu cuenta y todos tus datos desde <em>Ajustes → Eliminar cuenta</em> o en <Link href="/eliminar-cuenta">la página de eliminación de cuenta</Link>.
@@ -72,6 +73,11 @@ export default function PrivacyPage() {
           <li>
             <strong>Uso del libro:</strong> progreso y posición de lectura, preguntas y respuestas de la conversación, actividades y respuestas, traducciones, glosarios y los
             reportes que envías sobre traducciones o respuestas de la IA (con una copia de lo reportado para revisarlo).
+          </li>
+          <li>
+            <strong>Preguntas por voz:</strong> el texto de la pregunta que dictas, después de que lo revisas y lo envías, y la marca de que se hizo por voz (para el cupo
+            mensual). En la app de Android no recibimos el audio. Si en el navegador grabas una pregunta para transcribirla en nuestro servidor, el audio se procesa en memoria
+            y se descarta enseguida: no se guarda.
           </li>
           <li>
             <strong>Consentimientos:</strong> si aceptaste el aviso de IA, cuándo, qué versión y tu confirmación de tener al menos 13 años.
@@ -204,7 +210,22 @@ export default function PrivacyPage() {
               <td>
                 Cuando dictas una pregunta en la app de Android, el audio lo procesa el servicio de reconocimiento de voz de tu dispositivo (normalmente de Google), que puede
                 enviarlo a sus servidores según su propia política. Libro Vivo recibe solo el texto reconocido; el audio no llega a nuestros servidores y no guardamos grabaciones.
-                Solo se usa cuando tocas el micrófono y das permiso.
+                Solo se usa cuando tocas el micrófono y das el permiso del micrófono, como máximo 30 segundos por pregunta, y puedes retirar ese permiso en los ajustes de
+                Android.{" "}
+                <a href="https://policies.google.com/privacy" rel="noopener noreferrer">
+                  Política de privacidad de Google
+                </a>
+                .
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong>Voz para leer en voz alta</strong>
+              </td>
+              <td>
+                «Escuchar» usa el motor de texto a voz de tu dispositivo (en Android, el de los ajustes del sistema; en el navegador, sus voces). Las voces «del dispositivo» no
+                envían nada. Si eliges una voz que requiere conexión, el texto que se lee se envía a quien presta esa voz (normalmente Google) para pronunciarlo. No se imita la
+                voz de ninguna persona.
               </td>
             </tr>
             <tr>

@@ -8,6 +8,7 @@ import { fullyCovered, type Interval } from "../reading/intervals";
 import { SAMPLES } from "../samples/definitions";
 import { isUuid, ownedBook, type BookRow, type Ctx } from "./context";
 import { readingState } from "./reading";
+import { serverTranscriptionAvailable } from "./voice";
 
 const CONTEXT_CHAR_BUDGET = 7000;
 const MAX_PASSAGES = 12;
@@ -115,6 +116,8 @@ export interface MessageDto {
   status: "ok" | "abstained" | "error" | "unavailable";
   scope: "safe" | "unrestricted";
   viaVoice: boolean;
+  /** Idioma del mensaje (para leerlo en voz alta con la voz adecuada). */
+  lang: string;
   simulated?: boolean;
   /** La cuenta ya reportó esta respuesta de la IA. */
   reported?: boolean;
@@ -142,6 +145,7 @@ async function messagesFor(q: Queryable, conversationId: string): Promise<Messag
     status: r.status,
     scope: r.scope,
     viaVoice: r.via_voice,
+    lang: r.lang || "es",
     createdAt: new Date(r.created_at).toISOString(),
     citations: cites
       .filter((c) => c.message_id === r.id)
@@ -181,6 +185,8 @@ export interface ConversationDto {
   ai: { available: boolean; simulated: boolean; provider?: string; message?: string; needsConsent?: boolean };
   /** null = sin límite mensual */
   quota: { questions: number | null; voiceQuestions: number | null; resetAt: string };
+  /** serverTranscription: el navegador puede grabar y el servidor transcribe. La app de Android usa el reconocimiento nativo. */
+  voice: { serverTranscription: boolean };
 }
 
 export async function getConversation(ctx: Ctx, accountId: string, bookId: string, uiLang = "es"): Promise<ConversationDto> {
@@ -198,6 +204,7 @@ export async function getConversation(ctx: Ctx, accountId: string, bookId: strin
       ? { available: true, simulated: ai.ai.simulated, provider: ai.ai.name }
       : { available: false, simulated: false, message: ai.message, needsConsent: ai.reason === "needs_consent" },
     quota: { questions: quota.items.questions.remaining, voiceQuestions: quota.items.voice_questions.remaining, resetAt: quota.resetAt },
+    voice: { serverTranscription: serverTranscriptionAvailable(book) },
   };
 }
 

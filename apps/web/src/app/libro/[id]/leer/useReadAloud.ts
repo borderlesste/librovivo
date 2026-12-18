@@ -1,10 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { pickVoice, splitForSpeech } from "@libro-vivo/core/client";
+import { pickVoice, splitForSpeech, type EngineVoice, type SpeechEngine } from "@libro-vivo/core/client";
+import { speechEngine } from "@/lib/voice";
 
 /**
- * Lectura del capítulo en voz alta con la voz del dispositivo (Web Speech API).
- * FreeAI no ofrece voz; el texto no sale del dispositivo salvo que el usuario elija una voz «en línea».
+ * Lectura del capítulo en voz alta con la voz del dispositivo: TextToSpeech nativo en la app de Android
+ * y Web Speech API en el navegador. FreeAI no ofrece voz; el texto no sale del dispositivo salvo que el
+ * usuario elija una voz «en línea».
  * Pausar cancela y reanudar repite el fragmento actual: la pausa nativa falla en Chrome para Android.
  */
 export type ListenItem = { pid: string; text: string; lang: string };
@@ -31,7 +33,7 @@ export function useReadAloud(opts: { onPassage: (index: number) => void; onEnd: 
   const [supported, setSupported] = useState(false);
   const [status, setStatus] = useState<ListenStatus>("idle");
   const [currentPid, setCurrentPid] = useState<string | null>(null);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voices, setVoices] = useState<EngineVoice[]>([]);
   const [rate, setRateState] = useState(1);
   const [voiceURI, setVoiceURIState] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,24 +42,39 @@ export function useReadAloud(opts: { onPassage: (index: number) => void; onEnd: 
   cb.current = opts;
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const eng = useRef<SpeechEngine | null>(null);
+  const voiceList = useRef<EngineVoice[]>([]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
-    setSupported(true);
-    const r = Number(stored("lv-tts-rate"));
-    if ((LISTEN_RATES as readonly number[]).includes(r)) {
-      setRateState(r);
-      st.current.rate = r;
-    }
-    const v = stored("lv-tts-voice");
-    if (v) {
-      setVoiceURIState(v);
-      st.current.voiceURI = v;
-    }
-    const load = () => setVoices(window.speechSynthesis.getVoices());
-    load();
-    window.speechSynthesis.addEventListener?.("voiceschanged", load);
-    return () => window.speechSynthesis.removeEventListener?.("voiceschanged", load);
+    let off: (() => void) | undefined;
+    let alive = true;
+    void speechEngine().then((e) => {
+      if (!alive || !e) return;
+      eng.current = e;
+      setSupported(true);
+      const r = Number(stored("lv-tts-rate"));
+      if ((LISTEN_RATES as readonly number[]).includes(r)) {
+        setRateState(r);
+        st.current.rate = r;
+      }
+      const v = stored("lv-tts-voice");
+      if (v) {
+        setVoiceURIState(v);
+        st.current.voiceURI = v;
+      }
+      const load = () =>
+        void e.voices().then((list) => {
+          if (!alive) return;
+          voiceList.current = list;
+          setVoices(list);
+        });
+      load();
+      off = e.onVoicesChanged?.(load);
+    });
+    return () => {
+      alive = false;
+      off?.();
+    };
   }, []);
 
   const keepAwake = useCallback(async (on: boolean) => {
@@ -75,7 +92,7 @@ export function useReadAloud(opts: { onPassage: (index: number) => void; onEnd: 
   const halt = useCallback(() => {
     st.current.token++;
     if (timer.current) clearTimeout(timer.current);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    void eng.current?.cancel();
   }, []);
 
   const finish = useCallback(() => {
@@ -104,23 +121,17 @@ export function useReadAloud(opts: { onPassage: (index: number) => void; onEnd: 
       speakCurrent();
     };
     if (chunk === undefined) return advance();
-    const synth = window.speechSynthesis;
-    const u = new SpeechSynthesisUtterance(chunk);
-    const voice = pickVoice(synth.getVoices(), item.lang, s.voiceURI);
-    u.lang = voice?.lang ?? item.lang;
-    if (voice) u.voice = voice;
-    u.rate = s.rate;
-    u.onend = advance;
-    u.onerror = (e) => {
-      if (my !== s.token || e.error === "interrupted" || e.error === "canceled") return;
-      setError(e.error || "error");
+    const e = eng.current;
+    if (!e) return finish();
+    const voice = pickVoice(voiceList.current, item.lang, s.voiceURI);
+    e.speak(chunk, { lang: voice?.lang ?? item.lang, rate: s.rate, voiceURI: voice?.voiceURI ?? null }).then(advance, (err: unknown) => {
+      if (my !== s.token) return; // cancelado a propósito (pausa, salto o cambio de voz)
+      setError(err instanceof Error ? err.message : "error");
       halt();
       setStatus("idle");
       setCurrentPid(null);
       void keepAwake(false);
-    };
-    if (synth.paused) synth.resume();
-    synth.speak(u);
+    });
   }, [finish, halt, keepAwake]);
 
   /** Repite el fragmento actual tras cancelar (cambio de voz, velocidad o salto de página). */

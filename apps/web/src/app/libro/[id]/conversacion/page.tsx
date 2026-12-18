@@ -2,27 +2,44 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { BookDetailDto, ConversationDto, MessageDto } from "@libro-vivo/core/client";
+import {
+  DICTATION_MAX_SECONDS,
+  startDictation,
+  voiceInputMode,
+  type BookDetailDto,
+  type ConversationDto,
+  type DictationError,
+  type DictationSession,
+  type MessageDto,
+  type SpeechEngine,
+  type VoiceInputMode,
+} from "@libro-vivo/core/client";
 import { api, ApiError, newKey } from "@/lib/api";
+import { canRecordInBrowser, loadSpeechRecognition, nativeDictationAvailable, speechEngine } from "@/lib/voice";
 import { formatDate, useLocale, useT } from "@/i18n";
 import { Header, Notice, Sheet } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
 import { Icon } from "@/components/Icon";
 import { ReportAiButton } from "@/components/ReportAiButton";
 
-const MAX_SECONDS = 30;
+const MAX_SECONDS = DICTATION_MAX_SECONDS;
 
-function Message({ m, bookId, t, sim }: { m: MessageDto; bookId: string; t: ReturnType<typeof useT>; sim: boolean }) {
+function Message({ m, bookId, t, sim, engine }: { m: MessageDto; bookId: string; t: ReturnType<typeof useT>; sim: boolean; engine: SpeechEngine | null }) {
   const [speaking, setSpeaking] = useState(false);
-  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  const canSpeak = !!engine;
   function speak() {
-    if (!canSpeak) return;
-    // Síntesis genérica del dispositivo; no se imita ninguna voz.
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(m.content);
-    u.onend = () => setSpeaking(false);
+    if (!engine) return;
+    // Síntesis genérica del dispositivo (TextToSpeech de Android o la del navegador); no se imita ninguna voz.
     setSpeaking(true);
-    window.speechSynthesis.speak(u);
+    void engine
+      .cancel()
+      .then(() => engine.speak(m.content, { lang: m.lang || "es" }))
+      .catch(() => undefined)
+      .finally(() => setSpeaking(false));
+  }
+  function stopSpeaking() {
+    void engine?.cancel();
+    setSpeaking(false);
   }
   if (m.role === "user") return <div className="bubble user">{m.content}</div>;
   return (
@@ -39,7 +56,7 @@ function Message({ m, bookId, t, sim }: { m: MessageDto; bookId: string; t: Retu
       ))}
       <div className="row" style={{ marginTop: 6, gap: 4 }}>
         {canSpeak ? (
-          <button className="btn-link small with-icon" onClick={speaking ? () => window.speechSynthesis.cancel() : speak}>
+          <button className="btn-link small with-icon" onClick={speaking ? stopSpeaking : speak}>
             <Icon name={speaking ? "stop" : "speaker"} size={18} />
             {t("chat.listen")}
           </button>
@@ -73,6 +90,21 @@ function Conversation() {
   const startedAt = useRef(0);
   const explainDone = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const dictation = useRef<DictationSession | null>(null);
+  const [engine, setEngine] = useState<SpeechEngine | null>(null);
+  const [nativeVoice, setNativeVoice] = useState(false);
+  const [canRecord, setCanRecord] = useState(false);
+
+  useEffect(() => {
+    // Se decide en el cliente: depende de si es la app de Android o un navegador.
+    setNativeVoice(nativeDictationAvailable());
+    setCanRecord(canRecordInBrowser());
+    void speechEngine().then(setEngine);
+    return () => {
+      dictation.current?.cancel();
+      void speechEngine().then((e) => e?.cancel());
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -148,7 +180,51 @@ function Conversation() {
     await load();
   }
 
-  // Micrófono: solo al pulsar; máx. 30 s; la transcripción se revisa antes de enviar.
+  const dictationMessage = useCallback(
+    (code: DictationError) =>
+      t(code === "denied" ? "chat.micDenied" : code === "no_speech" ? "chat.noSpeech" : code === "unavailable" ? "chat.voiceServiceMissing" : "chat.voiceError"),
+    [t],
+  );
+
+  // App de Android: reconocimiento de voz nativo. Solo al pulsar; máx. 30 s; el texto se revisa antes de enviar.
+  async function startNativeDictation() {
+    setError(null);
+    setVoiceNote(null);
+    setRecording(true);
+    setSeconds(0);
+    startedAt.current = Date.now();
+    try {
+      const plugin = await loadSpeechRecognition();
+      dictation.current = await startDictation(
+        plugin,
+        { lang: locale, maxSeconds: MAX_SECONDS },
+        {
+          onPartial: (s) => setText(s),
+          onResult: (s) => {
+            setText(s);
+            setViaVoice(true);
+            setVoiceNote(t("chat.reviewVoice"));
+          },
+          onError: (code) => setVoiceNote(dictationMessage(code)),
+          onEnd: () => {
+            dictation.current = null;
+            setRecording(false);
+          },
+        },
+      );
+    } catch {
+      dictation.current = null;
+      setRecording(false);
+      setVoiceNote(t("chat.voiceError"));
+    }
+  }
+
+  function stopVoice() {
+    if (dictation.current) dictation.current.stop();
+    else recorder.current?.stop();
+  }
+
+  // Navegador con transcripción en el servidor: graba (solo al pulsar; máx. 30 s) y el servidor transcribe.
   async function startRecording() {
     setError(null);
     setVoiceNote(null);
@@ -199,7 +275,7 @@ function Conversation() {
     const id = setInterval(() => {
       const s = Math.floor((Date.now() - startedAt.current) / 1000);
       setSeconds(s);
-      if (s >= MAX_SECONDS) recorder.current?.stop();
+      if (s >= MAX_SECONDS && !dictation.current) recorder.current?.stop();
     }, 250);
     return () => clearInterval(id);
   }, [recording]);
@@ -220,6 +296,7 @@ function Conversation() {
   const outOfQuestions = conv.quota.questions !== null && conv.quota.questions <= 0;
   const outOfVoice = conv.quota.voiceQuestions !== null && conv.quota.voiceQuestions <= 0;
   const chapterTitle = book.chapters[book.resumeChapter]?.title;
+  const voiceMode: VoiceInputMode = voiceInputMode({ nativeAvailable: nativeVoice, serverTranscription: conv.voice.serverTranscription, canRecord });
 
   return (
     <>
@@ -260,7 +337,7 @@ function Conversation() {
 
         <div className="chat" aria-live="polite">
           {visible.map((m) => (
-            <Message key={m.id} m={m} bookId={id} t={t} sim={conv.ai.simulated} />
+            <Message key={m.id} m={m} bookId={id} t={t} sim={conv.ai.simulated} engine={engine} />
           ))}
           {busy ? <div className="bubble assistant abstained">{t("chat.thinking")}</div> : null}
           <div ref={endRef} />
@@ -299,18 +376,19 @@ function Conversation() {
             onChange={(e) => {
               setText(e.target.value);
             }}
+            readOnly={recording}
             disabled={!conv.ai.available || outOfQuestions}
           />
-          {text.trim() ? (
+          {text.trim() && !recording ? (
             <button className="btn btn-primary" disabled={busy || !conv.ai.available}>
               {t("chat.send")}
             </button>
-          ) : (
+          ) : voiceMode === "none" ? null : (
             <button
               type="button"
               className={`mic ${recording ? "recording" : ""}`}
-              onClick={recording ? () => recorder.current?.stop() : startRecording}
-              disabled={busy || !conv.ai.available || outOfVoice || outOfQuestions}
+              onClick={recording ? stopVoice : voiceMode === "native" ? startNativeDictation : startRecording}
+              disabled={!recording && (busy || !conv.ai.available || outOfVoice || outOfQuestions)}
               aria-label={recording ? t("chat.stop") : t("chat.mic")}
             >
               {recording ? (
@@ -323,7 +401,17 @@ function Conversation() {
         </form>
         {recording ? (
           <p className="small" role="status" style={{ margin: 0 }}>
-            {t("chat.recording", { s: seconds })}
+            {t(voiceMode === "native" ? "chat.listening" : "chat.recording", { s: seconds })}
+          </p>
+        ) : null}
+        {voiceMode === "native" && !recording && conv.ai.available ? (
+          <p className="small muted" style={{ margin: 0 }}>
+            {t("chat.nativeVoiceNote")}
+          </p>
+        ) : null}
+        {voiceMode === "none" && conv.ai.available ? (
+          <p className="small muted" style={{ margin: 0 }}>
+            {t("chat.voiceAndroidOnly")}
           </p>
         ) : null}
         <p className="small muted" style={{ margin: 0 }}>

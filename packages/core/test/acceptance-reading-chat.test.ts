@@ -5,6 +5,7 @@ import { ask, getConversation, setSpoilers } from "../src/services/chat";
 import { confirmRead, getBookDetail, getChapterContent, locatePassage, saveResume, searchInBook } from "../src/services/reading";
 import { drainJobs } from "../src/jobs/run";
 import { quotaSummary } from "../src/quota/quota";
+import { setTranscriberForTests } from "../src/services/voice";
 import { ExtractiveDouble, fictionEpub, importBook, key, makeCtx, newAccount } from "./helpers";
 import type { Ctx } from "../src/services/context";
 
@@ -202,5 +203,38 @@ describe("Conversación con citas y «Sin spoilers» (aceptación)", () => {
     const r2 = await ask(ctx, acc.id, a.id, { question: "¿Dónde encontró Lucía el reloj de arena?", requestKey: k });
     expect(r2.id).toBe(r1.id);
     expect((await quotaSummary(ctx.db, acc.id)).items.questions.used).toBe(1);
+  });
+});
+
+describe("Voz en la conversación (aceptación)", () => {
+  afterEach(() => setTranscriberForTests(undefined));
+
+  it("el navegador solo graba para el servidor si hay transcriptor; la demo solo sirve para libros de muestra", async () => {
+    const ctx = makeCtx();
+    const acc = await newAccount(ctx);
+    const sample = await addSampleBook(ctx, acc.id, "isla-faros");
+    await drainJobs(ctx);
+    const own = await importBook(ctx, acc.id, fictionEpub("Voz propia"));
+    // Configuración de pruebas: TRANSCRIPTION_PROVIDER=mock (simulado).
+    expect((await getConversation(ctx, acc.id, sample.id)).voice.serverTranscription).toBe(true);
+    expect((await getConversation(ctx, acc.id, own.id)).voice.serverTranscription).toBe(false);
+    // Con un transcriptor real, también para libros propios.
+    setTranscriberForTests({ name: "real", simulated: false, transcribe: async () => ({ text: "hola" }) });
+    expect((await getConversation(ctx, acc.id, own.id)).voice.serverTranscription).toBe(true);
+  });
+
+  it("una pregunta dictada en el teléfono cuenta como pregunta por voz y cada mensaje lleva su idioma", async () => {
+    const ctx = makeCtx();
+    const acc = await newAccount(ctx);
+    setTextAiForTests(new ExtractiveDouble(), { realBooks: true });
+    const a = await importBook(ctx, acc.id, fictionEpub("Dictado"));
+    await readChapter(ctx, acc.id, a.id, 0);
+    const before = await quotaSummary(ctx.db, acc.id);
+    const m = await ask(ctx, acc.id, a.id, { question: "¿Dónde encontró Lucía el reloj?", requestKey: key(), viaVoice: true, uiLang: "es" });
+    expect(m.lang).toBe("es");
+    const after = await quotaSummary(ctx.db, acc.id);
+    expect(after.items.voice_questions.used).toBe(before.items.voice_questions.used + 1);
+    const conv = await getConversation(ctx, acc.id, a.id);
+    expect(conv.messages.find((x) => x.role === "user")).toMatchObject({ viaVoice: true, lang: "es" });
   });
 });

@@ -4,6 +4,7 @@
 export * from "./library/grouping";
 export * from "./reading/intervals";
 export * from "./reading/speech";
+export * from "./reading/voice-native";
 export { LANG_NAMES, normalizeLang } from "./epub/lang";
 export type { LibraryDto, CategoryDto } from "./services/library";
 export type { BookDetailDto, ChapterContentDto, PassageDto, ProgressDto, ChapterDto } from "./services/reading";

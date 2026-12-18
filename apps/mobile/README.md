@@ -33,9 +33,14 @@ Para producción, `LV_APP_URL` debe ser la URL `https` donde publiques la web, y
 
 Salen del logo (`assets/icono.svg` y `assets/icono-primer-plano.svg`). Si cambias el logo: `pnpm android:iconos`.
 
-## Pendiente
+## Voz
 
-- **Escuchar el capítulo** no aparece en la app de Android: el WebView de Android no incluye la síntesis de voz del navegador. Hace falta un plugin nativo de texto a voz.
+El WebView de Android no trae la Web Speech API, así que la voz usa plugins nativos (la web los detecta con `Capacitor.isPluginAvailable` y, si el APK instalado no los tiene, oculta la función):
+
+- **Preguntas por voz:** `@capacitor-community/speech-recognition` 9.0.0, con el reconocimiento de voz del sistema (gratis). Añade el permiso `RECORD_AUDIO`, que se pide solo al tocar el micrófono. Máximo 30 s; el texto se revisa antes de enviarlo. Libro Vivo no recibe el audio. Necesita un servicio de reconocimiento instalado (la app de Google en casi todos los teléfonos).
+- **Escuchar el capítulo y las respuestas:** `@capacitor-community/text-to-speech` 9.0.0, con el motor de texto a voz del sistema. Las voces se eligen entre las instaladas en el teléfono.
+- Tras cambiar plugins: `pnpm install` y `pnpm android:sync` (regenera `capacitor.settings.gradle` y `app/capacitor.build.gradle`).
+- En la web (navegador) la lectura usa la Web Speech API; el micrófono solo aparece si el servidor puede transcribir (hoy, la demostración con los libros de muestra).
 
 ## Anuncios (AdMob)
 
