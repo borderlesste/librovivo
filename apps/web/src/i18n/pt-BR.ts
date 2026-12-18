@@ -16,6 +16,7 @@ export const ptBR: Partial<Record<MessageKey, string>> = {
   "auth.ageMinor": "Menos de 18 anos",
   "auth.ageHint": "Pedimos para cumprir as normas de publicidade para menores.",
   "ads.needsAge": "Informe sua idade em Ajustes para terminar de configurar sua conta.",
+  "settings.analyticsAndroid": "No app Android, o Google Analytics para Firebase coleta dados de uso e do dispositivo, incluindo o identificador de publicidade. Nunca recebe seus livros, perguntas nem leituras.",
   "settings.adsNever": "O anúncio nunca é personalizado e não pode ser desativado: é o que permite que o Libro Vivo não custe nada.",
   "settings.ageAdult": "Idade informada: 18 anos ou mais.",
   "settings.ageMinor": "Você indicou que tem menos de 18 anos, então não vê anúncios.",

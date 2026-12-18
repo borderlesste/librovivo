@@ -20,6 +20,12 @@ export default function SettingsPage() {
   const [cats, setCats] = useState<CategoryDto[]>([]);
   const [newCat, setNewCat] = useState("");
   const [aiConsent, setAiConsent] = useState<ConsentDto | null>(null);
+  // Dentro del cliente Android (Capacitor), Firebase Analytics está activo: se informa aquí.
+  const [isAndroidApp, setIsAndroidApp] = useState(false);
+  useEffect(() => {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string } }).Capacitor;
+    setIsAndroidApp(!!cap?.isNativePlatform?.() && cap?.getPlatform?.() === "android");
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -177,6 +183,11 @@ export default function SettingsPage() {
           <p className="small" style={{ margin: 0 }}>
             {t("settings.adsNever")}
           </p>
+          {isAndroidApp ? (
+            <p className="small" style={{ margin: 0 }}>
+              {t("settings.analyticsAndroid")}
+            </p>
+          ) : null}
           {me?.account.audience === "adult" ? (
             <p className="small muted" style={{ margin: 0 }}>
               {t("settings.ageAdult")}

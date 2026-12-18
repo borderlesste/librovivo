@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Libro Vivo</string>
+    <string name="title_activity_main">Libro Vivo</string>
+    <string name="package_name">com.nexovax.likbro</string>
+    <string name="custom_url_scheme">com.nexovax.likbro</string>
+</resources>

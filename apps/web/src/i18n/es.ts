@@ -192,6 +192,7 @@ export const es = {
   "settings.delete": "Eliminar",
   "settings.ads": "Anuncios",
   "settings.adsBody": "Libro Vivo es gratis y se sostiene con un único anuncio en la Biblioteca. Nunca se usan tus libros, preguntas ni lecturas para anuncios.",
+  "settings.analyticsAndroid": "En la app de Android, Google Analytics para Firebase recoge datos de uso y del dispositivo, incluido el identificador de publicidad. Nunca recibe tus libros, preguntas ni lecturas.",
   "settings.adsNever": "El anuncio nunca es personalizado y no se puede desactivar: es lo que permite que Libro Vivo no cueste nada.",
   "settings.ageAdult": "Edad indicada: 18 años o más.",
   "settings.ageMinor": "Indicaste que tienes menos de 18 años, así que no ves anuncios.",
