@@ -9,6 +9,7 @@ import { useLocale, useT } from "@/i18n";
 import { Header, Notice, Sheet } from "@/components/ui";
 import { LanguageSheet } from "./LanguageSheet";
 import { LISTEN_RATES, useReadAloud, type ListenItem } from "./useReadAloud";
+import { Icon } from "@/components/Icon";
 
 const FONT_SIZES = [17, 20, 23, 27];
 type Page = [number, number];
@@ -429,20 +430,25 @@ function Reader() {
           <div className="row" style={{ flexWrap: "nowrap" }}>
             {listen.supported && !citation ? (
               <button
-                className={`btn btn-sm ${listening ? "btn-mint" : ""}`}
+                className="icon-btn"
                 onClick={listening ? listen.stop : startListening}
                 aria-label={listening ? t("listen.stop") : t("listen.start")}
                 aria-pressed={listening}
                 title={listening ? t("listen.stop") : t("listen.start")}
               >
-                🎧
+                <Icon name="listen" size={22} />
               </button>
             ) : null}
-            <button className="btn btn-sm" onClick={() => setSearchOpen(true)} aria-label={t("reader.search")}>
-              🔍
+            <button className="icon-btn" onClick={() => setSearchOpen(true)} aria-label={t("reader.search")} title={t("reader.search")}>
+              <Icon name="search" size={22} />
             </button>
-            <button className="btn btn-sm" onClick={() => setLangOpen(true)} aria-label={`${t("reader.fontSize")} · ${t("reader.lang")}`}>
-              Aa
+            <button
+              className="icon-btn"
+              onClick={() => setLangOpen(true)}
+              aria-label={`${t("reader.fontSize")} · ${t("reader.lang")}`}
+              title={`${t("reader.fontSize")} · ${t("reader.lang")}`}
+            >
+              <Icon name="type" size={22} />
             </button>
           </div>
         </div>
@@ -501,6 +507,7 @@ function Reader() {
                 </button>
                 {progress?.chapterRead ? (
                   <Link className="btn btn-mint" href={`/libro/${id}/actividad/${content.chapter.idx}`}>
+                    <Icon name="practice" />
                     {t("reader.practice")}
                   </Link>
                 ) : null}
@@ -511,6 +518,7 @@ function Reader() {
                 {progress?.finished ? <Notice kind="info">{t("book.finished")}</Notice> : <Notice>{t("reader.gaps")}</Notice>}
                 {progress?.chapterRead ? (
                   <Link className="btn btn-mint" href={`/libro/${id}/actividad/${content.chapter.idx}`}>
+                    <Icon name="practice" />
                     {t("reader.practice")}
                   </Link>
                 ) : null}
@@ -519,8 +527,9 @@ function Reader() {
                 </Link>
               </>
             )}
-            <button className="btn-link" onClick={() => setEndPanel(null)}>
-              ‹ {t("reader.prev").replace("‹ ", "")}
+            <button className="btn-link with-icon" onClick={() => setEndPanel(null)}>
+              <Icon name="back" size={18} />
+              {t("reader.prev")}
             </button>
           </section>
         ) : (
@@ -569,29 +578,35 @@ function Reader() {
               <div className="listen-bar" role="group" aria-label={t("listen.reading")}>
                 {listen.status === "playing" ? (
                   <button className="btn btn-sm btn-primary" onClick={listen.pause}>
-                    ⏸ {t("listen.pause")}
+                    <Icon name="pause" size={18} />
+                    {t("listen.pause")}
                   </button>
                 ) : (
                   <button className="btn btn-sm btn-primary" onClick={listen.resume}>
-                    ▶ {t("listen.resume")}
+                    <Icon name="play" size={18} />
+                    {t("listen.resume")}
                   </button>
                 )}
                 <button className="btn btn-sm" onClick={listen.stop}>
-                  ⏹ {t("listen.stop")}
+                  <Icon name="stop" size={18} />
+                  {t("listen.stop")}
                 </button>
                 <button className="btn btn-sm" onClick={cycleRate} aria-label={`${t("listen.speed")}: ${rateLabel}×`}>
                   {rateLabel}×
                 </button>
                 <button className="btn btn-sm" onClick={() => setVoiceOpen(true)}>
+                  <Icon name="voice" size={18} />
                   {t("listen.voice")}
                 </button>
               </div>
             ) : !endPanel ? (
               <div className="reader-actions">
                 <button className="btn" onClick={explain} disabled={!selection} aria-describedby="explain-hint">
+                  <Icon name="explain" />
                   {t("reader.explain")}
                 </button>
                 <Link className="btn btn-primary" href={`/libro/${id}/conversacion`}>
+                  <Icon name="chat" />
                   {t("reader.talk")}
                 </Link>
               </div>
@@ -603,14 +618,16 @@ function Reader() {
             ) : null}
             {!endPanel ? (
               <nav className="reader-bar" aria-label="Páginas">
-                <button className="btn-link" onClick={prev} disabled={pageIdx === 0 && content.chapter.idx === 0}>
+                <button className="btn-link with-icon" onClick={prev} disabled={pageIdx === 0 && content.chapter.idx === 0}>
+                  <Icon name="back" size={18} />
                   {t("reader.prev")}
                 </button>
                 <span className="small muted" aria-live="polite">
                   {t("reader.page", { x: pageIdx + 1, y: Math.max(1, pages.length) })}
                 </span>
-                <button className="btn-link next" onClick={next}>
+                <button className="btn-link with-icon next" onClick={next}>
                   {t("reader.next")}
+                  <Icon name="forward" size={18} />
                 </button>
               </nav>
             ) : null}

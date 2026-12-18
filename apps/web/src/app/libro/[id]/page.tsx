@@ -6,6 +6,7 @@ import type { BookDetailDto, CategoryDto, LibraryDto } from "@libro-vivo/core/cl
 import { api, ApiError } from "@/lib/api";
 import { useT } from "@/i18n";
 import { Cover, Header, Notice, ProgressBar, Sheet } from "@/components/ui";
+import { Icon } from "@/components/Icon";
 
 export default function BookPage() {
   const t = useT();
@@ -108,9 +109,11 @@ export default function BookPage() {
         {book.finished ? <Notice kind="info">{t("book.finished")}</Notice> : book.reachedEnd ? <Notice>{t("book.reachedEnd")}</Notice> : null}
         {error ? <Notice kind="error">{error}</Notice> : null}
         <Link className="btn btn-primary btn-block" href={`/libro/${book.id}/leer`}>
+          <Icon name="book" />
           {started ? t("book.continue") : t("book.start")}
         </Link>
         <Link className="btn btn-block" href={`/libro/${book.id}/conversacion`}>
+          <Icon name="chat" />
           {t("book.talk")}
         </Link>
 
@@ -150,6 +153,7 @@ export default function BookPage() {
         </section>
 
         <button className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
+          <Icon name="trash" />
           {t("book.delete")}
         </button>
         <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} labelledBy="del-title">

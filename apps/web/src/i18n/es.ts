@@ -21,7 +21,7 @@ export const es = {
 
   "lib.title": "Mi biblioteca",
   "lib.count": "{n} libros · Colección privada",
-  "lib.import": "+ Importar EPUB",
+  "lib.import": "Importar EPUB",
   "lib.search": "Buscar por título o autor",
   "lib.category": "Categoría",
   "lib.allCategories": "Todas",
@@ -76,8 +76,8 @@ export const es = {
   "book.reachedEnd": "Llegaste al final, pero quedan partes sin leer.",
   "book.finished": "Terminaste este libro.",
 
-  "reader.prev": "‹ Anterior",
-  "reader.next": "Siguiente ›",
+  "reader.prev": "Anterior",
+  "reader.next": "Siguiente",
   "reader.page": "Página {x} de {y}",
   "reader.explain": "Explicar pasaje",
   "reader.talk": "Hablar con el libro",
@@ -148,7 +148,7 @@ export const es = {
   "chat.recording": "Grabando… {s} s (máx. 30 s)",
   "chat.micDenied": "No pudimos usar el micrófono. Puedes escribir tu pregunta.",
   "chat.reviewVoice": "Revisa la transcripción antes de enviarla.",
-  "chat.seePassage": "Ver pasaje original ›",
+  "chat.seePassage": "Ver pasaje original",
   "chat.listen": "Escuchar",
   "chat.simulated": "Respuesta simulada (demo)",
   "chat.hidden": "{n} mensajes generados con spoilers ocultos",

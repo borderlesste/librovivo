@@ -7,6 +7,7 @@ import { api, ApiError, newKey } from "@/lib/api";
 import { formatDate, useLocale, useT } from "@/i18n";
 import { Header, Notice, Sheet } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
+import { Icon } from "@/components/Icon";
 
 const MAX_SECONDS = 30;
 
@@ -28,14 +29,18 @@ function Message({ m, bookId, t, sim }: { m: MessageDto; bookId: string; t: Retu
       {m.content}
       {m.citations.map((c) => (
         <Link key={c.passageId} className="cite" href={`/libro/${bookId}/leer?cita=${c.passageId}&desde=chat`}>
-          {t("chat.seePassage")}
+          <span className="cite-label">
+            {t("chat.seePassage")}
+            <Icon name="forward" size={16} />
+          </span>
           <span className="excerpt">«{c.excerpt}»</span>
         </Link>
       ))}
       <div className="row" style={{ marginTop: 6, gap: 4 }}>
         {canSpeak ? (
-          <button className="btn-link small" onClick={speaking ? () => window.speechSynthesis.cancel() : speak}>
-            {speaking ? "■" : "▶"} {t("chat.listen")}
+          <button className="btn-link small with-icon" onClick={speaking ? () => window.speechSynthesis.cancel() : speak}>
+            <Icon name={speaking ? "stop" : "speaker"} size={18} />
+            {t("chat.listen")}
           </button>
         ) : null}
         {(m.simulated || sim) && m.status === "ok" ? <span className="badge neutral">{t("chat.simulated")}</span> : null}
@@ -307,12 +312,9 @@ function Conversation() {
               aria-label={recording ? t("chat.stop") : t("chat.mic")}
             >
               {recording ? (
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
+                <Icon name="stop" size={26} />
               ) : (
-                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                </svg>
+                <Icon name="mic" size={26} />
               )}
             </button>
           )}

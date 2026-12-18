@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { useT } from "@/i18n";
 import { Header, Notice } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
+import { Icon } from "@/components/Icon";
 
 export default function ActivityPage() {
   const t = useT();
@@ -146,8 +147,9 @@ export default function ActivityPage() {
             <p style={{ margin: 0 }}>
               <strong>{fb.correct ? t("act.correct") : t("act.wrong")}</strong> {fb.explanation}
             </p>
-            <Link className="btn-link" href={`/libro/${id}/leer?cita=${fb.passageId}`}>
+            <Link className="btn-link with-icon" href={`/libro/${id}/leer?cita=${fb.passageId}`}>
               {t("chat.seePassage")}
+              <Icon name="forward" size={18} />
             </Link>
           </div>
         ) : null}

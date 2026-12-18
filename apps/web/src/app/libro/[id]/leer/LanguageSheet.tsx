@@ -5,6 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDate, useLocale, useT } from "@/i18n";
 import { Notice, Sheet } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
+import { Icon } from "@/components/Icon";
 
 const SOURCE_OPTIONS = ["es", "en", "pt-BR", "fr", "ht"];
 
@@ -200,6 +201,7 @@ export function LanguageSheet({
                   : t("tr.estimate", { w: estimate.words, r: estimate.remainingWords })}</p>
               {estimate.fits ? (
                 <button className="btn btn-primary" onClick={() => translate()} disabled={busy}>
+                  <Icon name="spark" size={18} />
                   {t("tr.translateChapter")}
                 </button>
               ) : (

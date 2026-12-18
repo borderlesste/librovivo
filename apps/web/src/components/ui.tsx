@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useT } from "@/i18n";
+import { Icon } from "./Icon";
 
 export function Header({ back, title }: { back?: string; title?: string }) {
   const t = useT();
@@ -9,7 +10,8 @@ export function Header({ back, title }: { back?: string; title?: string }) {
     <header className="app-header">
       {back ? (
         <Link href={back} className="header-link" aria-label={t("nav.back")}>
-          ‹ {t("nav.back")}
+          <Icon name="back" />
+          {t("nav.back")}
         </Link>
       ) : (
         <Link href="/biblioteca" className="brand">
@@ -24,6 +26,7 @@ export function Header({ back, title }: { back?: string; title?: string }) {
       ) : null}
       <span className="spacer" />
       <Link href="/ajustes" className="header-link">
+        <Icon name="settings" />
         {t("nav.settings")}
       </Link>
     </header>

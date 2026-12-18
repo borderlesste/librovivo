@@ -7,6 +7,7 @@ import { formatDate, useLocale, useT } from "@/i18n";
 import { Cover, Header, Notice, ProgressBar } from "@/components/ui";
 import { AdBanner } from "@/components/AdBanner";
 import { ImportDialog } from "./ImportDialog";
+import { Icon } from "@/components/Icon";
 
 type Book = LibraryDto["books"][number];
 
@@ -102,6 +103,7 @@ export default function LibraryPage() {
             </p>
           </div>
           <button className="btn btn-primary" onClick={() => setImportOpen(true)} disabled={!data || importsLeft <= 0 || activeFull}>
+            <Icon name="import" />
             {t("lib.import")}
           </button>
         </div>
@@ -126,7 +128,8 @@ export default function LibraryPage() {
             <h2 id="empty-title">{t("lib.empty.title")}</h2>
             <p style={{ margin: 0 }}>{t("lib.empty.body")}</p>
             <button className="btn btn-primary" onClick={() => setImportOpen(true)}>
-              {t("lib.import")}
+              <Icon name="import" />
+            {t("lib.import")}
             </button>
             <hr className="divider" />
             <h3>{t("lib.samples")}</h3>

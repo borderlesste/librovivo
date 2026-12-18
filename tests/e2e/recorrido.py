@@ -54,7 +54,7 @@ with sync_playwright() as p:
     for _ in range(10):
         if page.get_by_role("heading", name="Fin del capítulo").count():
             break
-        page.get_by_role("button", name="Siguiente ›").click()
+        page.get_by_role("button", name="Siguiente").click()
         time.sleep(0.5)
     shot(page, "05-fin-capitulo")
     page.get_by_role("button", name="Continuar al siguiente capítulo").click()
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     for _ in range(10):
         if page.get_by_role("heading", name="Fin del capítulo").count():
             break
-        page.get_by_role("button", name="Siguiente ›").click()
+        page.get_by_role("button", name="Siguiente").click()
         time.sleep(0.5)
     # Vuelve atrás a la página del capítulo 2 y traduce
     page.get_by_role("button", name=re.compile("Anterior")).click()
