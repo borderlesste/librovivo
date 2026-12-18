@@ -6,7 +6,8 @@ export type Resource = "imports" | "questions" | "voice_questions" | "translatio
 
 export const RESOURCES: Resource[] = ["imports", "questions", "voice_questions", "translation_words", "activities"];
 
-export function limitFor(resource: Resource, limits: QuotaLimits = quotaLimits()): number {
+/** Límite mensual del recurso; null = sin límite (IA gratuita). */
+export function limitFor(resource: Resource, limits: QuotaLimits = quotaLimits()): number | null {
   switch (resource) {
     case "imports":
       return limits.imports;
@@ -65,7 +66,7 @@ export async function reserveQuota(
     const usePeriod = existing?.period ?? period;
     const upd = await q.query(
       `update quota_usage set reserved = reserved + $4
-        where account_id = $1 and period = $2 and resource = $3 and used + reserved + $4 <= $5
+        where account_id = $1 and period = $2 and resource = $3 and ($5::int is null or used + reserved + $4 <= $5::int)
         returning used, reserved`,
       [accountId, usePeriod, resource, amount, limit],
     );
@@ -133,8 +134,9 @@ export interface QuotaItem {
   resource: Resource;
   used: number;
   reserved: number;
-  limit: number;
-  remaining: number;
+  /** null = sin límite mensual */
+  limit: number | null;
+  remaining: number | null;
 }
 
 export interface QuotaSummary {
@@ -153,7 +155,7 @@ export async function quotaSummary(q: Queryable, accountId: string, now = new Da
     const used = row?.used ?? 0;
     const reserved = row?.reserved ?? 0;
     const limit = limitFor(r, limits);
-    items[r] = { resource: r, used, reserved, limit, remaining: Math.max(0, limit - used - reserved) };
+    items[r] = { resource: r, used, reserved, limit, remaining: limit === null ? null : Math.max(0, limit - used - reserved) };
   }
   const active = await one<{ n: number }>(
     q,

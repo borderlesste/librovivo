@@ -91,6 +91,11 @@ const schema = z.object({
   ADS_MODE: z.enum(["off", "mock"]).default("mock"),
 
   // Cupos piloto (configurables, mes calendario UTC).
+  /**
+   * Límites mensuales de IA (preguntas, traducción, actividades). Desactivados por defecto: FreeAI no
+   * cobra (decisión del dueño, 17-12-2026). Actívalos solo con un proveedor de pago.
+   */
+  AI_MONTHLY_LIMITS: bool,
   QUOTA_ACTIVE_BOOKS: int(5),
   QUOTA_IMPORTS_PER_MONTH: int(5),
   QUOTA_QUESTIONS_PER_MONTH: int(20),
@@ -146,20 +151,21 @@ export function setConfigForTests(overrides: Partial<Record<keyof AppConfig, str
 export interface QuotaLimits {
   activeBooks: number;
   imports: number;
-  questions: number;
-  voiceQuestions: number;
-  translationWords: number;
-  activities: number;
+  /** null = sin límite mensual */
+  questions: number | null;
+  voiceQuestions: number | null;
+  translationWords: number | null;
+  activities: number | null;
 }
 
 export function quotaLimits(cfg: AppConfig = getConfig()): QuotaLimits {
   return {
     activeBooks: cfg.QUOTA_ACTIVE_BOOKS,
     imports: cfg.QUOTA_IMPORTS_PER_MONTH,
-    questions: cfg.QUOTA_QUESTIONS_PER_MONTH,
+    questions: cfg.AI_MONTHLY_LIMITS ? cfg.QUOTA_QUESTIONS_PER_MONTH : null,
     voiceQuestions: cfg.QUOTA_VOICE_QUESTIONS_PER_MONTH,
-    translationWords: cfg.QUOTA_TRANSLATION_WORDS_PER_MONTH,
-    activities: cfg.QUOTA_ACTIVITIES_PER_MONTH,
+    translationWords: cfg.AI_MONTHLY_LIMITS ? cfg.QUOTA_TRANSLATION_WORDS_PER_MONTH : null,
+    activities: cfg.AI_MONTHLY_LIMITS ? cfg.QUOTA_ACTIVITIES_PER_MONTH : null,
   };
 }
 

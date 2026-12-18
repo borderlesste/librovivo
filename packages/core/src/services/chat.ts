@@ -174,7 +174,8 @@ export interface ConversationDto {
   messages: MessageDto[];
   suggestions: string[];
   ai: { available: boolean; simulated: boolean; provider?: string; message?: string; needsConsent?: boolean };
-  quota: { questions: number; voiceQuestions: number; resetAt: string };
+  /** null = sin límite mensual */
+  quota: { questions: number | null; voiceQuestions: number | null; resetAt: string };
 }
 
 export async function getConversation(ctx: Ctx, accountId: string, bookId: string, uiLang = "es"): Promise<ConversationDto> {

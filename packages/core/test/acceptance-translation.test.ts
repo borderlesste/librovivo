@@ -145,7 +145,7 @@ describe("Traducción por capítulo (aceptación, sección 6)", () => {
   });
 
   it("si no cabe en el cupo se propone un tramo y se etiqueta como parcial", async () => {
-    setConfigForTests({ QUOTA_TRANSLATION_WORDS_PER_MONTH: "12" });
+    setConfigForTests({ AI_MONTHLY_LIMITS: "true", QUOTA_TRANSLATION_WORDS_PER_MONTH: "12" });
     const ctx = makeCtx();
     const acc = await newAccount(ctx);
     setTextAiForTests(new ExtractiveDouble(), { realBooks: true });

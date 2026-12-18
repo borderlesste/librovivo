@@ -60,7 +60,8 @@ export async function transcribeQuestion(
   if (!ai.ok && ai.reason === "needs_consent") throw new AppError("ai_consent_required", ai.message);
   if (ai.ok && ai.countsQuota) {
     const q = await quotaSummary(ctx.db, accountId, ctx.now?.());
-    if (q.items.voice_questions.remaining <= 0 || q.items.questions.remaining <= 0) {
+    const left = (r: number | null) => (r === null ? Infinity : r);
+    if (left(q.items.voice_questions.remaining) <= 0 || left(q.items.questions.remaining) <= 0) {
       throw new AppError("quota_exceeded", "Agotaste las preguntas por voz de este mes. Puedes seguir escribiendo si te quedan preguntas.", 429, {
         resource: "voice_questions",
         resetAt: q.resetAt,

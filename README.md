@@ -44,7 +44,7 @@ Producción local: `pnpm build` y luego `pnpm start` + `pnpm worker`.
 ## Pruebas
 
 ```powershell
-pnpm test        # 90 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
+pnpm test        # 91 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
 pnpm typecheck
 pnpm e2e         # con la app y el trabajador en marcha; requiere: pip install playwright; python -m playwright install chromium
 ```
@@ -64,7 +64,8 @@ FreeAI (en tu equipo, con tu token en `.env`): `pnpm freeai:probar` y `pnpm free
 | `AI_CONSENT_VERSION` | `2026-12-17` | Versión del aviso; cambiarla vuelve a pedir el consentimiento |
 | `ADS_MODE` | `mock` | `off` lo desactiva. No existe modo real en esta entrega |
 | `STORAGE_DRIVER` | `local` | `s3` para almacenamiento compatible (MinIO, R2, S3) |
-| `QUOTA_*` | 5 · 5 · 20 · 3 · 2000 · 5 | Cupos piloto por mes calendario UTC |
+| `AI_MONTHLY_LIMITS` | `false` | Límites mensuales de IA desactivados (FreeAI no cobra); `true` solo con un proveedor de pago |
+| `QUOTA_*` | 5 · 5 · 20 · 3 · 2000 · 5 | Por mes UTC. Libros activos, importaciones y voz siempre; preguntas, palabras y actividades solo con `AI_MONTHLY_LIMITS=true` |
 
 ## Seguridad y privacidad (resumen)
 

@@ -195,7 +195,9 @@ export function LanguageSheet({
             </div>
           ) : estimate && estimate.aiAvailable ? (
             <div className="stack" style={{ gap: 8 }}>
-              <p style={{ margin: 0 }}>{t("tr.estimate", { w: estimate.words, r: estimate.remainingWords })}</p>
+              <p style={{ margin: 0 }}>{estimate.remainingWords === null
+                  ? t("tr.estimateUnlimited", { w: estimate.words })
+                  : t("tr.estimate", { w: estimate.words, r: estimate.remainingWords })}</p>
               {estimate.fits ? (
                 <button className="btn btn-primary" onClick={() => translate()} disabled={busy}>
                   {t("tr.translateChapter")}

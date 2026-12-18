@@ -210,7 +210,8 @@ function Conversation() {
 
   const hidden = !conv.spoilersAllowed ? conv.messages.filter((m) => m.scope === "unrestricted") : [];
   const visible = conv.spoilersAllowed || showHidden ? conv.messages : conv.messages.filter((m) => m.scope === "safe");
-  const outOfQuestions = conv.quota.questions <= 0;
+  const outOfQuestions = conv.quota.questions !== null && conv.quota.questions <= 0;
+  const outOfVoice = conv.quota.voiceQuestions !== null && conv.quota.voiceQuestions <= 0;
   const chapterTitle = book.chapters[book.resumeChapter]?.title;
 
   return (
@@ -302,7 +303,7 @@ function Conversation() {
               type="button"
               className={`mic ${recording ? "recording" : ""}`}
               onClick={recording ? () => recorder.current?.stop() : startRecording}
-              disabled={busy || !conv.ai.available || conv.quota.voiceQuestions <= 0 || outOfQuestions}
+              disabled={busy || !conv.ai.available || outOfVoice || outOfQuestions}
               aria-label={recording ? t("chat.stop") : t("chat.mic")}
             >
               {recording ? (
@@ -322,7 +323,9 @@ function Conversation() {
           </p>
         ) : null}
         <p className="small muted" style={{ margin: 0 }}>
-          {t("chat.quota", { q: conv.quota.questions, v: conv.quota.voiceQuestions, d: formatDate(conv.quota.resetAt, locale) })}
+          {conv.quota.questions === null
+            ? t("chat.quotaVoice", { v: conv.quota.voiceQuestions ?? "∞", d: formatDate(conv.quota.resetAt, locale) })
+            : t("chat.quota", { q: conv.quota.questions, v: conv.quota.voiceQuestions ?? "∞", d: formatDate(conv.quota.resetAt, locale) })}
         </p>
       </main>
 

@@ -68,7 +68,7 @@ with sync_playwright() as p:
     page.get_by_role("button", name=re.compile("Anterior")).click()
     time.sleep(0.5)
     page.get_by_role("button", name=re.compile("Tamaño de letra")).click()
-    expect(page.get_by_text(re.compile("Usará unas"))).to_be_visible(timeout=10000)
+    expect(page.get_by_text(re.compile(r"Usará unas|^Unas \d+ palabras"))).to_be_visible(timeout=10000)
     shot(page, "06-idioma")
     page.get_by_role("button", name="Traducir este capítulo").click()
     expect(page.get_by_role("button", name="Ver traducción")).to_be_visible(timeout=20000)

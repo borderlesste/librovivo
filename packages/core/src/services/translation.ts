@@ -33,7 +33,8 @@ export interface EstimateDto {
   targetLang: string;
   supported: boolean;
   words: number;
-  remainingWords: number;
+  /** null = sin límite mensual */
+  remainingWords: number | null;
   resetAt: string;
   fits: boolean;
   /** Si no cabe: último párrafo (índice relativo) que cabe desde el inicio. */
@@ -64,7 +65,7 @@ export async function estimateTranslation(
   const quota = await quotaSummary(ctx.db, accountId, ctx.now?.());
   const remaining = quota.items.translation_words.remaining;
   let suggested: EstimateDto["suggestedRange"] = null;
-  if (words > remaining && remaining > 0) {
+  if (remaining !== null && words > remaining && remaining > 0) {
     let acc = 0;
     let end = r.start - 1;
     for (let i = r.start; i <= r.end; i++) {
@@ -90,7 +91,7 @@ export async function estimateTranslation(
     words,
     remainingWords: remaining,
     resetAt: quota.resetAt,
-    fits: words <= remaining,
+    fits: remaining === null || words <= remaining,
     suggestedRange: suggested,
     paragraphCount: ps.length,
     existing: existing ?? null,

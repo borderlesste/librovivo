@@ -93,7 +93,7 @@ describe("Eliminar libro (aceptación)", () => {
 
 describe("Acceso gratuito y cupos (aceptación)", () => {
   it("se puede registrar, importar y leer sin pago; agotar el cupo solo frena la generación nueva", async () => {
-    setConfigForTests({ QUOTA_QUESTIONS_PER_MONTH: "1" });
+    setConfigForTests({ AI_MONTHLY_LIMITS: "true", QUOTA_QUESTIONS_PER_MONTH: "1" });
     const ctx = makeCtx();
     const acc = await newAccount(ctx);
     const double = new ExtractiveDouble();
@@ -113,7 +113,7 @@ describe("Acceso gratuito y cupos (aceptación)", () => {
   });
 
   it("reinicio mensual (UTC) y dos pestañas sobre la última unidad", async () => {
-    setConfigForTests({ QUOTA_QUESTIONS_PER_MONTH: "2" });
+    setConfigForTests({ AI_MONTHLY_LIMITS: "true", QUOTA_QUESTIONS_PER_MONTH: "2" });
     const ctx = makeCtx();
     const acc = await newAccount(ctx);
     const dec = new Date("2026-12-20T12:00:00Z");
@@ -238,5 +238,28 @@ describe("Importación: el cupo agotado no bloquea la lectura", () => {
     const book = await importBook(ctx, acc.id, fictionEpub("Único"));
     await expect(startImport(ctx, acc.id, { bytes: fictionEpub("Otro"), rightsConfirmed: true, uploadKey: key() })).rejects.toMatchObject({ code: "quota_exceeded" });
     expect((await getChapterContent(ctx, acc.id, book.id, 0)).passages.length).toBeGreaterThan(0);
+  });
+});
+
+describe("IA gratuita: sin límite mensual por defecto (decisión del 17-12-2026)", () => {
+  it("preguntas, traducción y actividades no se limitan; voz, importaciones y libros activos sí", async () => {
+    const ctx = makeCtx();
+    const acc = await newAccount(ctx);
+    for (let i = 0; i < 40; i++) await reserveQuota(ctx.db, acc.id, "questions", 1, `q:${acc.id}:${i}`);
+    await reserveQuota(ctx.db, acc.id, "translation_words", 50_000, `t:${acc.id}`);
+    for (let i = 0; i < 12; i++) await reserveQuota(ctx.db, acc.id, "activities", 1, `a:${acc.id}:${i}`);
+    const q = await quotaSummary(ctx.db, acc.id);
+    expect(q.items.questions).toMatchObject({ limit: null, remaining: null, reserved: 40 });
+    expect(q.items.translation_words).toMatchObject({ limit: null, remaining: null });
+    expect(q.items.activities).toMatchObject({ limit: null, remaining: null });
+    expect(q.items.voice_questions.limit).toBe(3);
+    expect(q.items.imports.limit).toBe(5);
+    expect(q.activeBooks.limit).toBe(5);
+    for (let i = 0; i < 3; i++) await reserveQuota(ctx.db, acc.id, "voice_questions", 1, `v:${acc.id}:${i}`);
+    await expect(reserveQuota(ctx.db, acc.id, "voice_questions", 1, `v:${acc.id}:x`)).rejects.toMatchObject({ code: "quota_exceeded" });
+    const sample = await addSampleBook(ctx, acc.id, "isla-faros");
+    await drainJobs(ctx, { force: true });
+    const conv = (await getConversation(ctx, acc.id, sample.id)).quota;
+    expect(conv.questions).toBeNull();
   });
 });

@@ -42,12 +42,15 @@ Ofrece después de un capítulo leído, nunca como requisito. Genera hasta tres 
 
 **Todos los usuarios acceden al mismo producto gratis.** No hay tarjeta, plan Plus, prueba con vencimiento, muro de pago, suscripción ni anuncios obligatorios para desbloquear funciones. Los límites solo sirven para controlar el costo y el abuso mientras se valida el modelo gratuito. Son configurables, se reinician por mes calendario en UTC y pueden reducirse durante el piloto si no caben en el presupuesto.
 
-| Recurso | Límite piloto sugerido |
+**Decisión del dueño del proyecto (17 dic 2026):** como FreeAI no cobra (sección 8), las preguntas escritas, la traducción y las actividades **no tienen límite mensual**. Se conservan los límites que no dependen del costo de la IA y una protección por minuto, porque la cuenta de FreeAI es compartida por todos los usuarios (hasta 100 solicitudes/min). Los límites mensuales de IA pueden volver a activarse con `AI_MONTHLY_LIMITS=true` si se cambia a un proveedor de pago.
+
+| Recurso | Límite piloto |
 |---|---|
-| Biblioteca | 5 EPUB propios activos y 5 importaciones exitosas al mes |
-| Preguntas | 20 al mes, hasta 3 de ellas por voz |
-| Traducción | 2.000 palabras fuente al mes, un capítulo o tramo por trabajo |
-| Actividades | 5 nuevas al mes, hasta 3 preguntas por actividad |
+| Biblioteca | 5 EPUB propios activos y 5 importaciones exitosas al mes (espacio de almacenamiento) |
+| Preguntas escritas | Sin límite mensual; máximo por minuto por cuenta |
+| Preguntas por voz | 3 al mes (la transcripción no la cubre FreeAI) |
+| Traducción | Sin límite mensual; un capítulo o tramo por trabajo |
+| Actividades | Sin límite mensual; hasta 3 preguntas por actividad |
 
 - Mostrar cupo disponible y fecha de reinicio. Al agotar un límite, conservar biblioteca, lectura, progreso, respuestas, actividades y traducciones guardadas. Agotar voz no impide escribir si quedan preguntas. Que no haya anuncio, que no haya consentimiento aplicable, o que falle un anuncio o el SDK nunca bloquea la lectura, la importación ni las funciones aliadas sujetas a su cupo. No ofrezcas comprar cupo ni mirar publicidad a cambio de IA.
 - Cuenta la importación al estar lista, y la pregunta solo si se entrega una respuesta útil. Fallos técnicos o abstenciones no descuentan. Pregunta por voz completada descuenta una del total y una de voz; síntesis local no descuenta. Cuenta una actividad al entregar su primera corrección, y la traducción solo por tramos útiles guardados. La reserva y liberación de cuota son atómicas e idempotentes. Reabrir contenido existente, reintentar un fallo o cambiar de categoría no descuenta otra vez.

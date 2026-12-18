@@ -87,7 +87,7 @@ export default function LibraryPage() {
   const realBooks = data?.books.filter((b) => !b.isSample) ?? [];
   const hasSamples = new Set(data?.books.filter((b) => b.isSample).map((b) => b.title));
   const empty = data && data.books.length === 0;
-  const importsLeft = data?.quota.items.imports.remaining ?? 0;
+  const importsLeft = data?.quota.items.imports.remaining ?? Infinity;
   const activeFull = data ? data.quota.activeBooks.used >= data.quota.activeBooks.limit : false;
 
   return (
@@ -287,8 +287,8 @@ export default function LibraryPage() {
             ) : null}
 
             <p className="small muted" style={{ marginTop: 28 }}>
-              {t("lib.quota")}: {data.quota.items.questions.remaining} preguntas · {data.quota.items.translation_words.remaining} palabras de traducción ·{" "}
-              {data.quota.items.imports.remaining} importaciones · <Link href="/ajustes">ver detalle</Link>
+              {data.quota.items.imports.remaining === null ? null : <>{t("lib.quotaImports", { n: data.quota.items.imports.remaining })} · </>}
+              <Link href="/ajustes">{t("settings.quota")}</Link>
             </p>
           </>
         ) : null}

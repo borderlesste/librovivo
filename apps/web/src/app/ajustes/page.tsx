@@ -71,7 +71,7 @@ export default function SettingsPage() {
         <section className="card stack" aria-labelledby="quota-title">
           <h2 id="quota-title">{t("settings.quota")}</h2>
           <p className="small muted" style={{ margin: 0 }}>
-            Todo es gratis. Los límites solo controlan el costo durante el piloto; no se puede comprar más cupo ni ganarlo viendo anuncios.
+            {t("settings.quotaNote")}
           </p>
           {quota ? (
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -82,7 +82,9 @@ export default function SettingsPage() {
                       {t(`quota.${r}` as const)}
                     </th>
                     <td style={{ textAlign: "right" }}>
-                      {quota.items[r].remaining} de {quota.items[r].limit} disponibles
+                      {quota.items[r].limit === null
+                        ? t("quota.unlimited")
+                        : t("quota.available", { r: quota.items[r].remaining ?? 0, l: quota.items[r].limit! })}
                     </td>
                   </tr>
                 ))}
