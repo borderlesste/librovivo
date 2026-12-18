@@ -43,6 +43,11 @@ export function poolOptions(
     throw new Error("DATABASE_URL no es una URL de Postgres válida (si la contraseña tiene símbolos como @ # / ?, codifícalos: @ → %40).");
   }
   const max = Math.max(1, cfg.DATABASE_POOL_MAX || 10);
+  // La conexión directa de Supabase (db.<ref>.supabase.co) solo tiene IPv6 y Vercel no sale por IPv6:
+  // fallaría con ENETUNREACH sin más explicación.
+  if (process.env.VERCEL && /^db\.[^.]+\.supabase\.co$/i.test(url.hostname)) {
+    throw new Error("En Vercel, DATABASE_URL debe usar el pooler de Supabase (Connect → Transaction pooler, puerto 6543; o Session pooler, 5432): la conexión directa db.….supabase.co solo funciona por IPv6.");
+  }
   const certPath = cfg.DATABASE_SSL_ROOT_CERT?.trim();
   const supabase = isSupabaseHost(url.hostname);
   const urlHasVerify = url.searchParams.get("sslmode") === "verify-full" && !!url.searchParams.get("sslrootcert");
