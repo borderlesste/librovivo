@@ -12,6 +12,8 @@ Fecha: 17-12-2026 · Rama: `main` · Sin despliegue, sin cuentas externas, sin c
 
 **Conversación (§2.4).** «Sin spoilers» activo por defecto, filtro **antes** de generar (solo intervalos confirmados; para explicar, solo el fragmento seleccionado). Desactivarlo pide confirmación; al reactivarlo, el historial generado con spoilers no entra al modelo y se muestra aparte, oculto. Citas estructuradas verificadas en servidor; abstención «No encuentro respaldo en lo que llevas leído». Sugerencias por tipo de libro y solo de capítulos habilitados. Micrófono solo al pulsar, máx. 30 s, transcripción revisable, texto siempre disponible si falla; lectura en voz con la síntesis del dispositivo; el audio no se guarda.
 
+**Escuchar el capítulo (🎧 en el lector).** Lee en voz alta el capítulo con la voz del dispositivo (Web Speech API; FreeAI no tiene voz), desde la página actual: resalta el pasaje que suena, pasa de página sola y al terminar abre «Fin del capítulo». Escuchar una página la marca como leída. Pausa, seguir, detener, velocidad (0,8× a 1,5×) y elección de voz del idioma del texto (original o traducción), indicando si es «del dispositivo» o «en línea». Mantiene la pantalla encendida mientras suena (Wake Lock, si el navegador lo admite).
+
 **Actividad (§2.5).** Tras un capítulo leído; hasta 3 preguntas fundamentadas, una a la vez, acierto/error, explicación y «Ver pasaje»; respuestas persistidas, reabrir no consume, «Saltar actividad», sin pantalla vacía.
 
 **Importación y aislamiento (§3).** Límites configurables de bytes, descompresión (comprobado antes de extraer), cantidad de archivos y longitud de texto; DRM detectado (cifrado ≠ ofuscación de fuentes); orden de lectura del OPF, NAV o NCX, portada, autor oculto o secciones derivadas cuando faltan; pasajes con ID, capítulo, inicio, fin y ancla estable. Trabajador separado, idempotente, con reintentos y espera exponencial. Eliminación inmediata + purga verificada con reintentos ante fallo de almacenamiento; la lápida no conserva título ni autor.
@@ -28,7 +30,7 @@ Fecha: 17-12-2026 · Rama: `main` · Sin despliegue, sin cuentas externas, sin c
 
 | Verificación | Resultado |
 |---|---|
-| `pnpm test` (Vitest, Postgres 16 real) | **82/82** pruebas: 23 de unidad, 36 de aceptación, 11 de FreeAI, 3 de consentimiento de IA, 9 de Supabase (SSL, API de datos cerrada con roles anon/authenticated simulados, S3 con servidor simulado, configuración) |
+| `pnpm test` (Vitest, Postgres 16 real) | **86/86** pruebas: 27 de unidad (incluye fragmentación para voz, elección de voz, tope de texto de actividades y reintento por tiempo agotado), 36 de aceptación, 11 de FreeAI, 3 de consentimiento de IA, 9 de Supabase (SSL, API de datos cerrada con roles anon/authenticated simulados, S3 con servidor simulado, configuración) |
 | `tsc` en core, web y trabajador | Sin errores |
 | `next build` (producción) | Correcto |
 | Recorrido en Chrome, 390×844 ([tests/e2e/recorrido.py](../tests/e2e/recorrido.py)) | Registro → muestras → ficha → lectura de 2 capítulos → traducción → explicar pasaje → pregunta con cita → abstención por spoiler → cita y regreso → actividad → anuncio (carga y sin inventario) → lector sin anuncios. **0 errores de consola** |

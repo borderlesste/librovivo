@@ -109,6 +109,7 @@ async function main() {
       apiKey: key,
       model,
       timeoutMs: Math.max(cfg.FREEAI_TIMEOUT_MS, 60_000),
+      longTimeoutMs: Math.max(cfg.FREEAI_LONG_TIMEOUT_MS, 90_000),
       maxConcurrency: cfg.FREEAI_MAX_CONCURRENCY,
       maxRequestsPerMinute: cfg.FREEAI_MAX_REQUESTS_PER_MINUTE,
       allowAutoRoute: cfg.FREEAI_ALLOW_AUTO_ROUTE,

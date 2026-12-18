@@ -73,6 +73,8 @@ const schema = z.object({
   FREEAI_API_KEY: z.string().optional(),
   FREEAI_TEXT_MODEL: z.string().optional(),
   FREEAI_TIMEOUT_MS: int(30000),
+  /** Plazo para actividades y traducción (respuestas más largas). */
+  FREEAI_LONG_TIMEOUT_MS: int(90000),
   FREEAI_MAX_CONCURRENCY: int(2),
   FREEAI_MAX_REQUESTS_PER_MINUTE: int(40),
   FREEAI_MAX_RETRIES: int(2),

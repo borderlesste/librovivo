@@ -10,6 +10,28 @@ import { readingState } from "./reading";
 
 const MAX_QUESTIONS = 3;
 
+/** Máximo de caracteres del capítulo que se envían para crear una actividad (capítulos largos tardan demasiado). */
+export const ACTIVITY_MAX_CHARS = 9000;
+
+/** Elige pasajes repartidos por todo el capítulo hasta ACTIVITY_MAX_CHARS, en orden de lectura. */
+export function selectForActivity<P extends { text: string }>(passages: P[], maxChars = ACTIVITY_MAX_CHARS): P[] {
+  const total = passages.reduce((n, p) => n + p.text.length, 0);
+  if (total <= maxChars) return passages;
+  const picked = new Set<number>();
+  let used = 0;
+  const step = total / maxChars;
+  // Recorre con un paso fijo para cubrir principio, medio y final del capítulo.
+  for (let k = 0; k < passages.length && used < maxChars; k++) {
+    const i = Math.min(passages.length - 1, Math.floor(k * step));
+    if (picked.has(i)) continue;
+    const len = passages[i]!.text.length;
+    if (used + len > maxChars && used > 0) continue;
+    picked.add(i);
+    used += len;
+  }
+  return [...picked].sort((a, b) => a - b).map((i) => passages[i]!);
+}
+
 export interface ActivityDto {
   id: string | null;
   bookId: string;
@@ -76,9 +98,10 @@ export async function getOrCreateActivity(ctx: Ctx, accountId: string, bookId: s
     const passages = (
       await ctx.db.query<any>("select id, anchor, chapter_idx, text from passages where book_id = $1 and chapter_idx = $2 and kind <> 'h' order by idx", [book.id, chapterIdx])
     ).rows.map((p) => ({ id: p.id, anchor: p.anchor, chapterIdx: p.chapter_idx, text: p.text }));
-    const allowedIds = new Set(passages.map((p) => p.id));
-    const res = passages.length
-      ? await ai.ai.activity({ ctx: { sampleKey: book.sample_key ?? undefined }, kind: await bookKind(ctx.db, book), lang: uiLang, chapterIdx, passages, maxQuestions: MAX_QUESTIONS })
+    const sent = selectForActivity(passages);
+    const allowedIds = new Set(sent.map((p) => p.id));
+    const res = sent.length
+      ? await ai.ai.activity({ ctx: { sampleKey: book.sample_key ?? undefined }, kind: await bookKind(ctx.db, book), lang: uiLang, chapterIdx, passages: sent, maxQuestions: MAX_QUESTIONS })
       : { questions: [], simulated };
     simulated = res.simulated;
     // Solo preguntas fundamentadas en este capítulo.

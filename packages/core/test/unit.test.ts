@@ -260,3 +260,70 @@ describe("adaptador FreeAI (con doble local de fetch)", () => {
     expect(r.items.map((i) => i.id)).toEqual(["a"]);
   });
 });
+
+import { pickVoice, splitForSpeech, voicesFor } from "../src/reading/speech";
+describe("Lectura en voz alta (voz del dispositivo)", () => {
+  it("divide en oraciones cortas sin perder texto", () => {
+    const text = "Llegamos tarde. ¿Quién abrió la puerta? Nadie lo sabe… «Fue el viento», dijo Ana.";
+    const parts = splitForSpeech(text, 40);
+    expect(parts.join(" ").replace(/\s+/g, " ")).toBe(text);
+    expect(parts.every((p) => p.length <= 40)).toBe(true);
+    const long = Array.from({ length: 80 }, (_, i) => `palabra${i}`).join(" ") + ", fin.";
+    const lp = splitForSpeech(long);
+    expect(lp.every((p) => p.length <= 220)).toBe(true);
+    expect(lp.join(" ")).toBe(long);
+    expect(splitForSpeech("   ")).toEqual([]);
+  });
+
+  it("elige una voz del idioma, primero las del dispositivo y la preferida si existe", () => {
+    const voices = [
+      { name: "Google español", lang: "es-ES", localService: false, voiceURI: "g-es" },
+      { name: "Paulina", lang: "es_MX", localService: true, voiceURI: "paulina" },
+      { name: "Luciana", lang: "pt-BR", localService: true, voiceURI: "luciana" },
+      { name: "Samantha", lang: "en-US", localService: true, voiceURI: "sam", default: true },
+    ];
+    expect(voicesFor(voices, "es").map((v) => v.name)).toEqual(["Paulina", "Google español"]);
+    expect(pickVoice(voices, "pt-BR")?.name).toBe("Luciana");
+    expect(pickVoice(voices, "es", "g-es")?.name).toBe("Google español");
+    expect(pickVoice(voices, "es", "sam")?.name).toBe("Paulina");
+    expect(pickVoice(voices, "fr")).toBeNull();
+  });
+});
+
+import { ACTIVITY_MAX_CHARS, selectForActivity } from "../src/services/activities";
+describe("Tiempos de FreeAI y tamaño de las actividades", () => {
+  it("un capítulo largo se reparte en ≤ 9000 caracteres, en orden y cubriendo principio y final", () => {
+    const ps = Array.from({ length: 120 }, (_, i) => ({ id: `p${i}`, text: "x".repeat(300) }));
+    const sel = selectForActivity(ps);
+    expect(sel.reduce((n, p) => n + p.text.length, 0)).toBeLessThanOrEqual(ACTIVITY_MAX_CHARS);
+    expect(sel[0]!.id).toBe("p0");
+    expect(Number(sel.at(-1)!.id.slice(1))).toBeGreaterThan(100);
+    const idx = sel.map((p) => Number(p.id.slice(1)));
+    expect([...idx].sort((a, b) => a - b)).toEqual(idx);
+    const short = ps.slice(0, 5);
+    expect(selectForActivity(short)).toBe(short);
+  });
+
+  it("si se agota el tiempo reintenta una vez, y las actividades tienen un plazo más largo", async () => {
+    let calls = 0;
+    const seen: string[] = [];
+    const fetchImpl = (async (_u: string, init: any) => {
+      calls++;
+      const op = JSON.parse(init.body).messages[0].content.includes("ACT") ? "activity" : "answer";
+      seen.push(op);
+      // La primera solicitud «se cuelga» hasta que la aborta el temporizador.
+      if (calls === 1) return new Promise((_r, rej) => init.signal.addEventListener("abort", () => rej(Object.assign(new Error("abort"), { name: "AbortError" }))));
+      return new Response(JSON.stringify({ model: "auto/coding:free", choices: [{ message: { content: "ok" } }] }), { status: 200 });
+    }) as any;
+    const ai = new FreeAiText({ apiKey: "fai_x", model: "auto/coding:free", allowAutoRoute: true, timeoutMs: 20, longTimeoutMs: 60, maxConcurrency: 1, maxRequestsPerMinute: 30, maxRetries: 2, fetchImpl, sleep: async () => {} });
+    const t0 = Date.now();
+    expect((await ai.chat("ACT", "u", "activity")).content).toBe("ok");
+    expect(calls).toBe(2);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(55);
+    // Dos tiempos agotados seguidos: error claro, sin más reintentos.
+    const hang = (async (_u: string, init: any) =>
+      new Promise((_r, rej) => init.signal.addEventListener("abort", () => rej(Object.assign(new Error("abort"), { name: "AbortError" }))))) as any;
+    const ai2 = new FreeAiText({ apiKey: "fai_x", model: "auto/coding:free", allowAutoRoute: true, timeoutMs: 10, maxConcurrency: 1, maxRequestsPerMinute: 30, maxRetries: 2, fetchImpl: hang, sleep: async () => {} });
+    await expect(ai2.chat("s", "u", "answer")).rejects.toThrow(/tardó demasiado/);
+  });
+});

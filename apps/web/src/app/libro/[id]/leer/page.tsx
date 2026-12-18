@@ -3,10 +3,12 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { BookDetailDto, ChapterContentDto, PassageDto, ProgressDto } from "@libro-vivo/core/client";
+import { LANG_NAMES, pickVoice, voicesFor } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
-import { useT } from "@/i18n";
+import { useLocale, useT } from "@/i18n";
 import { Header, Notice, Sheet } from "@/components/ui";
 import { LanguageSheet } from "./LanguageSheet";
+import { LISTEN_RATES, useReadAloud, type ListenItem } from "./useReadAloud";
 
 const FONT_SIZES = [17, 20, 23, 27];
 type Page = [number, number];
@@ -25,6 +27,7 @@ function PassageView({
   p,
   translated,
   highlight,
+  speaking = false,
   showOriginal,
   onToggleOriginal,
   onReport,
@@ -33,6 +36,7 @@ function PassageView({
   p: PassageDto;
   translated: boolean;
   highlight: boolean;
+  speaking?: boolean;
   showOriginal: boolean;
   onToggleOriginal: () => void;
   onReport?: () => void;
@@ -61,7 +65,7 @@ function PassageView({
       <span className="tr-fail">{t("reader.untranslated")}</span>
     )
   ) : null;
-  const cls = highlight ? "highlight" : undefined;
+  const cls = [highlight ? "highlight" : "", speaking ? "speaking" : ""].filter(Boolean).join(" ") || undefined;
   const common = { "data-pid": p.id, "data-anchor": p.anchor, className: cls } as const;
   if (p.kind === "h")
     return (
@@ -115,6 +119,26 @@ function Reader() {
   const citation = !!citeId;
   const measureRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
+  const locale = useLocale();
+  const [voiceOpen, setVoiceOpen] = useState(false);
+
+  // Lectura en voz alta: el motor avisa al pasar de pasaje para seguir de página y al terminar el capítulo.
+  const latest = useRef<{ content: ChapterContentDto | null; pages: Page[]; pageIdx: number }>({ content: null, pages: [], pageIdx: 0 });
+  const nextRef = useRef<() => Promise<void>>(async () => undefined);
+  const confirmRef = useRef<() => Promise<ProgressDto | undefined>>(async () => undefined);
+  const listen = useReadAloud({
+    onPassage: (i) => {
+      const { content: c, pages: pg, pageIdx: cur } = latest.current;
+      if (!c) return;
+      const tp = pg.findIndex(([s, e]) => i >= s && i <= e);
+      if (tp < 0 || tp === cur) return;
+      // Escuchar una página completa cuenta como leerla.
+      if (tp > cur) void confirmRef.current();
+      setAnchor(c.passages[pg[tp]![0]]!.anchor);
+    },
+    onEnd: () => void nextRef.current(),
+  });
+  const stopListening = listen.stop;
 
   useEffect(() => setFontStep(readFontStep()), []);
   useEffect(() => {
@@ -160,6 +184,11 @@ function Reader() {
   }, [id, citeId, jumpChapter]);
 
   const translated = !!viewLang && !!content?.translation;
+
+  // Cambiar de capítulo o de idioma detiene la lectura en voz alta.
+  useEffect(() => {
+    stopListening();
+  }, [content?.chapter.idx, viewLang, stopListening]);
 
   // Paginación por medición: la cantidad de páginas cambia con pantalla, letra o idioma; se conserva el ancla.
   useLayoutEffect(() => {
@@ -231,9 +260,12 @@ function Reader() {
     setSelection(null);
     const p = await confirmPage();
     if (!isLastPage) {
-      setAnchor(content!.passages[pages[pageIdx + 1]![0]]!.anchor);
+      const ni = pages[pageIdx + 1]![0];
+      setAnchor(content!.passages[ni]!.anchor);
+      if (listen.status !== "idle") listen.jumpTo(ni, listen.status === "playing");
       return;
     }
+    listen.stop();
     if (isLastChapter) {
       const last = content!.passages.at(-1)!.anchor;
       await api(`/books/${id}/resume`, { body: { anchor: last, atEnd: true } }).catch(() => undefined);
@@ -246,7 +278,9 @@ function Reader() {
     setSelection(null);
     setEndPanel(null);
     if (pageIdx > 0) {
-      setAnchor(content!.passages[pages[pageIdx - 1]![0]]!.anchor);
+      const pi = pages[pageIdx - 1]![0];
+      setAnchor(content!.passages[pi]!.anchor);
+      if (listen.status !== "idle") listen.jumpTo(pi, listen.status === "playing");
       return;
     }
     if (content && content.chapter.idx > 0) {
@@ -259,6 +293,7 @@ function Reader() {
 
   async function goToChapter(idx: number, a: string | null = null) {
     setSearchOpen(false);
+    listen.stop();
     await loadChapter(idx, viewLang, a);
   }
 
@@ -325,6 +360,33 @@ function Reader() {
     setResults(await api(`/books/${id}/search?q=${encodeURIComponent(searchQ)}`));
   }
 
+  /** Texto que se escucha: el que se ve (traducción si está lista; si no, el original en su idioma). */
+  function listenItems(): ListenItem[] {
+    if (!content || !book) return [];
+    return content.passages.map((p) => {
+      const tr = translated ? p.translated : undefined;
+      const ok = tr?.status === "ok" && !!tr.text;
+      return { pid: p.id, text: ok ? tr!.text! : p.text, lang: ok && viewLang ? viewLang : (book.language ?? "es") };
+    });
+  }
+  function startListening() {
+    if (!content) return;
+    let from = page ? page[0] : 0;
+    if (endPanel) {
+      setEndPanel(null);
+      from = 0;
+      setAnchor(content.passages[0]?.anchor ?? null);
+    }
+    listen.start(listenItems(), from);
+  }
+  function cycleRate() {
+    const i = LISTEN_RATES.indexOf(listen.rate as (typeof LISTEN_RATES)[number]);
+    listen.setRate(LISTEN_RATES[(i + 1) % LISTEN_RATES.length]!, listen.status === "playing");
+  }
+  latest.current = { content, pages, pageIdx };
+  nextRef.current = next;
+  confirmRef.current = confirmPage;
+
   if (error) {
     return (
       <>
@@ -347,6 +409,11 @@ function Reader() {
   }
 
   const percent = progress?.percent ?? book.percent;
+  const listenLang = translated && viewLang ? viewLang : (book.language ?? "es");
+  const langVoices = voicesFor(listen.voices, listenLang);
+  const chosenVoice = pickVoice(listen.voices, listenLang, listen.voiceURI);
+  const rateLabel = new Intl.NumberFormat(locale).format(listen.rate);
+  const listening = listen.status !== "idle";
 
   return (
     <>
@@ -360,6 +427,17 @@ function Reader() {
             </span>
           </div>
           <div className="row" style={{ flexWrap: "nowrap" }}>
+            {listen.supported && !citation ? (
+              <button
+                className={`btn btn-sm ${listening ? "btn-mint" : ""}`}
+                onClick={listening ? listen.stop : startListening}
+                aria-label={listening ? t("listen.stop") : t("listen.start")}
+                aria-pressed={listening}
+                title={listening ? t("listen.stop") : t("listen.start")}
+              >
+                🎧
+              </button>
+            ) : null}
             <button className="btn btn-sm" onClick={() => setSearchOpen(true)} aria-label={t("reader.search")}>
               🔍
             </button>
@@ -453,6 +531,7 @@ function Reader() {
                 p={p}
                 translated={translated}
                 highlight={p.id === citeId}
+                speaking={p.id === listen.currentPid}
                 showOriginal={openOriginals.has(p.id)}
                 onToggleOriginal={() =>
                   setOpenOriginals((s) => {
@@ -482,7 +561,32 @@ function Reader() {
           </div>
         ) : (
           <>
-            {!endPanel ? (
+            {listen.error ? <Notice kind="error">{t("listen.error", { e: listen.error })}</Notice> : null}
+            {listening && listen.voices.length > 0 && langVoices.length === 0 ? (
+              <Notice>{t("listen.noVoice", { lang: LANG_NAMES[listenLang] ?? listenLang })}</Notice>
+            ) : null}
+            {listening && !endPanel ? (
+              <div className="listen-bar" role="group" aria-label={t("listen.reading")}>
+                {listen.status === "playing" ? (
+                  <button className="btn btn-sm btn-primary" onClick={listen.pause}>
+                    ⏸ {t("listen.pause")}
+                  </button>
+                ) : (
+                  <button className="btn btn-sm btn-primary" onClick={listen.resume}>
+                    ▶ {t("listen.resume")}
+                  </button>
+                )}
+                <button className="btn btn-sm" onClick={listen.stop}>
+                  ⏹ {t("listen.stop")}
+                </button>
+                <button className="btn btn-sm" onClick={cycleRate} aria-label={`${t("listen.speed")}: ${rateLabel}×`}>
+                  {rateLabel}×
+                </button>
+                <button className="btn btn-sm" onClick={() => setVoiceOpen(true)}>
+                  {t("listen.voice")}
+                </button>
+              </div>
+            ) : !endPanel ? (
               <div className="reader-actions">
                 <button className="btn" onClick={explain} disabled={!selection} aria-describedby="explain-hint">
                   {t("reader.explain")}
@@ -532,6 +636,41 @@ function Reader() {
           if (viewLang === lang && content) await loadChapter(content.chapter.idx, lang, page ? content.passages[page[0]]!.anchor : anchor);
         }}
       />
+
+      <Sheet open={voiceOpen} onClose={() => setVoiceOpen(false)} labelledBy="voice-title">
+        <h2 id="voice-title">{t("listen.voiceTitle")}</h2>
+        <p className="small muted" style={{ margin: 0 }}>
+          {LANG_NAMES[listenLang] ?? listenLang}
+        </p>
+        {langVoices.length ? (
+          <div className="stack" role="radiogroup" aria-labelledby="voice-title" style={{ gap: 6 }}>
+            {langVoices.map((v) => {
+              const uri = v.voiceURI || v.name;
+              return (
+                <label key={uri} className="checkbox">
+                  <input
+                    type="radio"
+                    name="voice"
+                    checked={(chosenVoice?.voiceURI || chosenVoice?.name) === uri}
+                    onChange={() => listen.setVoice(uri, listen.status === "playing")}
+                  />
+                  <span>
+                    {v.name} <span className="small muted">· {v.localService ? t("listen.device") : t("listen.online")}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        ) : (
+          <Notice>{t("listen.noVoice", { lang: LANG_NAMES[listenLang] ?? listenLang })}</Notice>
+        )}
+        <p className="small muted" style={{ margin: 0 }}>
+          {t("listen.onlineNote")} {t("listen.keepOpen")}
+        </p>
+        <button className="btn" onClick={() => setVoiceOpen(false)}>
+          {t("common.close")}
+        </button>
+      </Sheet>
 
       <Sheet open={searchOpen} onClose={() => setSearchOpen(false)} labelledBy="search-title">
         <h2 id="search-title">{t("reader.search")}</h2>

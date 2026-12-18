@@ -32,6 +32,10 @@ Revisión de las páginas públicas de FreeAI: 17-12-2026 ([inicio y API](https:
 4. `pnpm freeai:validar` → informe en `docs/freeai-resultados-AAAA-MM-DD.md` con traducción EN→ES y PT-BR→ES, citas, preguntas sin evidencia, saturación, latencias y los modelos que respondieron.
 5. Con el informe aprobado: `AI_REAL_BOOKS_ENABLED=true` y reinicia `pnpm dev` y `pnpm worker`. Cada usuario verá el aviso la primera vez que use la IA con un libro propio.
 
+## Tiempos de espera
+
+La ruta automática puede tardar (13 s para «di listo» el 17-12-2026) y en la primera validación la actividad agotó el tiempo. Ahora las respuestas del chat usan `FREEAI_TIMEOUT_MS` (30 s) y las actividades y traducciones `FREEAI_LONG_TIMEOUT_MS` (90 s). Un tiempo agotado se reintenta una vez, y a cada actividad se envían como máximo unos 9000 caracteres del capítulo, repartidos de principio a fin.
+
 ## Riesgos aceptados
 
 FreeAI no publica términos de uso comercial; el contenido llega a FreeAI y al proveedor que responda, y algunos pueden entrenar con él; con la ruta automática no se sabe de antemano qué modelo responderá y la calidad puede variar entre solicitudes. El límite de 100/min es anunciado, no garantizado. El adaptador es intercambiable si más adelante se cambia de proveedor.

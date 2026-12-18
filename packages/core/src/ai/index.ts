@@ -31,6 +31,7 @@ export function freeAiFromConfig(cfg: AppConfig, fetchImpl?: typeof fetch): Free
     apiKey: cfg.FREEAI_API_KEY ?? "",
     model: cfg.FREEAI_TEXT_MODEL ?? "",
     timeoutMs: cfg.FREEAI_TIMEOUT_MS,
+    longTimeoutMs: cfg.FREEAI_LONG_TIMEOUT_MS,
     maxConcurrency: cfg.FREEAI_MAX_CONCURRENCY,
     maxRequestsPerMinute: cfg.FREEAI_MAX_REQUESTS_PER_MINUTE,
     maxRetries: cfg.FREEAI_MAX_RETRIES,

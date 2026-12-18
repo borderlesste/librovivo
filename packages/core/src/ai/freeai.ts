@@ -59,6 +59,8 @@ export interface FreeAiOptions {
   apiKey: string;
   model: string;
   timeoutMs: number;
+  /** Plazo para operaciones largas (actividades y traducción); por defecto el triple de timeoutMs. */
+  longTimeoutMs?: number;
   maxConcurrency: number;
   maxRequestsPerMinute: number;
   maxRetries: number;
@@ -162,11 +164,13 @@ export class FreeAiText implements TextAI {
    */
   async chat(system: string, user: string, op: string, opts: { allowModelMismatch?: boolean } = {}): Promise<ChatOutcome> {
     let attempt = 0;
+    let timeoutRetried = false;
+    const limit = op === "activity" || op === "translate" ? (this.opts.longTimeoutMs ?? this.opts.timeoutMs * 3) : this.opts.timeoutMs;
     for (;;) {
       await this.limiter.acquire();
       const started = Date.now();
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), this.opts.timeoutMs);
+      const timer = setTimeout(() => ctrl.abort(), limit);
       let status = 0;
       try {
         const res = await this.fetchImpl(`${FREEAI_BASE_URL}/chat/completions`, {
@@ -210,6 +214,13 @@ export class FreeAiText implements TextAI {
         return { content, model: observed };
       } catch (err: any) {
         if (err?.name === "AbortError") {
+          // Un solo reintento por tiempo agotado: con la ruta automática, otra solicitud suele caer en un modelo más rápido.
+          if (!timeoutRetried && attempt < this.opts.maxRetries) {
+            timeoutRetried = true;
+            attempt++;
+            await recordMetric("ai.retry", 1, { op, provider: "freeai", status: "timeout" });
+            continue;
+          }
           await recordMetric("ai.error", 1, { op, provider: "freeai", code: "timeout" });
           throw new AppError("ai_provider_error", "El proveedor de IA tardó demasiado.");
         }

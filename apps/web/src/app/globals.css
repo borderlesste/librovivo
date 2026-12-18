@@ -176,6 +176,9 @@ textarea { resize: vertical; min-height: 56px; }
 .reader-page h2.passage-h { font-size: 1.25em; margin: 0.4em 0 0.8em; }
 .reader-page blockquote { border-left: 3px solid var(--line); padding-left: 12px; font-style: italic; }
 .reader-page .highlight { background: #fbe3a2; border-radius: 6px; box-shadow: 0 0 0 4px #fbe3a2; }
+.reader-page .speaking { background: var(--mint); border-radius: 6px; box-shadow: 0 0 0 4px var(--mint); transition: background 0.2s; }
+.listen-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 10px; }
+.listen-bar .btn { flex: 1 1 auto; padding-left: 10px; padding-right: 10px; white-space: nowrap; }
 .reader-page .tr-tag { display: inline-block; font-family: var(--sans); font-size: 0.72rem; font-weight: 700; color: var(--green-dark); background: var(--mint); border-radius: 99px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
 .reader-page .tr-fail { display: inline-block; font-family: var(--sans); font-size: 0.72rem; font-weight: 700; color: #7a5200; background: #fbecc8; border-radius: 99px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
 .reader-page .orig { display: block; font-family: var(--sans); font-size: 0.82em; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; margin-top: 4px; }

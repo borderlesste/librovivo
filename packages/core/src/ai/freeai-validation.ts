@@ -115,6 +115,7 @@ export async function runFreeAiValidation(opts: {
   model: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  longTimeoutMs?: number;
   maxConcurrency?: number;
   maxRequestsPerMinute?: number;
   loadRequests?: number;
@@ -127,6 +128,7 @@ export async function runFreeAiValidation(opts: {
     apiKey: opts.apiKey,
     model: opts.model,
     timeoutMs: opts.timeoutMs ?? 60_000,
+    longTimeoutMs: opts.longTimeoutMs ?? 90_000,
     maxConcurrency: opts.maxConcurrency ?? 2,
     maxRequestsPerMinute: opts.maxRequestsPerMinute ?? 30,
     maxRetries: 2,

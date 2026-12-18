@@ -44,7 +44,7 @@ Producción local: `pnpm build` y luego `pnpm start` + `pnpm worker`.
 ## Pruebas
 
 ```powershell
-pnpm test        # 82 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
+pnpm test        # 86 pruebas: unidad + aceptación contra Postgres real (usa TEST_DATABASE_URL, se borra en cada ejecución)
 pnpm typecheck
 pnpm e2e         # con la app y el trabajador en marcha; requiere: pip install playwright; python -m playwright install chromium
 ```
