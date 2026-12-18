@@ -9,7 +9,7 @@ export default function AccessPage() {
   const [mode, setMode] = useState<"login" | "register">("register");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [adult, setAdult] = useState(false);
+  const [age, setAge] = useState<"adult" | "minor" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,7 +18,7 @@ export default function AccessPage() {
     setBusy(true);
     setError(null);
     try {
-      await api(mode === "login" ? "/auth/login" : "/auth/register", { body: { email, password, adult } });
+      await api(mode === "login" ? "/auth/login" : "/auth/register", { body: mode === "login" ? { email, password } : { email, password, age } });
       window.location.href = "/biblioteca";
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("common.error"));
@@ -64,12 +64,20 @@ export default function AccessPage() {
               </span>
             </label>
             {mode === "register" ? (
-              <label className="checkbox">
-                <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
-                <span>
-                  {t("auth.adult")} <span className="small muted">{t("auth.adultHint")}</span>
+              <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 6 }} aria-describedby="age-hint">
+                <legend style={{ fontWeight: 600, marginBottom: 6 }}>{t("auth.age")}</legend>
+                <label className="checkbox">
+                  <input type="radio" name="age" required checked={age === "adult"} onChange={() => setAge("adult")} />
+                  <span>{t("auth.ageAdult")}</span>
+                </label>
+                <label className="checkbox">
+                  <input type="radio" name="age" required checked={age === "minor"} onChange={() => setAge("minor")} />
+                  <span>{t("auth.ageMinor")}</span>
+                </label>
+                <span id="age-hint" className="small muted">
+                  {t("auth.ageHint")}
                 </span>
-              </label>
+              </fieldset>
             ) : null}
             {error ? <Notice kind="error">{error}</Notice> : null}
             <button className="btn btn-primary btn-block" disabled={busy}>

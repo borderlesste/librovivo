@@ -18,8 +18,8 @@ Los mismos valores están en [`admob-demo.properties`](admob-demo.properties). L
 
 1. **Un solo banner**, etiquetado «Publicidad», en la **Biblioteca**, después del acceso «En lectura» y separado de «Importar EPUB», de las portadas y de todos los botones.
 2. **Nunca** en el lector, al pasar de página, en la conversación, en el selector de idioma ni en la actividad. Sin pantalla completa, sin recompensados, sin pop-ups.
-3. **Privacidad primero:** antes de pedir un anuncio, consulta `GET /api/ads/decision`. Solo si `request === true` se carga el banner. La respuesta ya considera audiencia (adulto confirmado), decisión de privacidad y `ADS_MODE`.
-   - Integra el SDK de consentimiento (UMP) de Google y respeta su resultado por región **además** de la decisión del servidor. Si no se puede determinar una modalidad permitida, no se pide anuncio. Ver [privacidad de AdMob](https://developers.google.com/admob/android/privacy).
+3. **Privacidad primero:** antes de pedir un anuncio, consulta `GET /api/ads/decision`. Solo si `request === true` se carga el banner. La respuesta ya considera la audiencia (adulto confirmado) y `ADS_MODE`. No existe opción de usuario para desactivar el anuncio (decisión del dueño, 17-12-2026).
+   - Integra el SDK de consentimiento (UMP) de Google y respeta su resultado por región **además** de la decisión del servidor. Si el usuario no consiente, se piden anuncios limitados/no personalizados (no se quita el anuncio). Ver [privacidad de AdMob](https://developers.google.com/admob/android/privacy).
    - Solicitud **no personalizada** (`npa=1`); `setTagForChildDirectedTreatment` y `setTagForUnderAgeOfConsent` según revisión de audiencia; nunca segmentación infantil sin revisión específica.
 4. **No se envía a la red publicitaria** ningún título, categoría privada, archivo, consulta, texto, audio, traducción ni identificador de cuenta de Libro Vivo. No se usan palabras clave ni URLs de contenido en la solicitud.
 5. **Sin bloqueo:** si no hay anuncio, no hay consentimiento aplicable, falla el SDK o no hay red, el bloque no aparece y nada de la app se bloquea.

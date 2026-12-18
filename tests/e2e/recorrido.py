@@ -29,7 +29,7 @@ with sync_playwright() as p:
     page.wait_for_url("**/acceso")
     page.get_by_label("Correo electrónico").fill(email)
     page.get_by_label("Contraseña").fill("contraseña-segura")
-    page.get_by_text("Tengo 18 años o más.").click()
+    page.get_by_label("18 años o más").check()
     shot(page, "00-acceso")
     page.get_by_role("button", name="Crear cuenta gratis").click()
     page.wait_for_url("**/biblioteca")
@@ -121,10 +121,11 @@ with sync_playwright() as p:
     expect(page.get_by_text("Leído").first).to_be_visible()
     shot(page, "11-ficha-progreso")
 
-    # Ajustes: anuncios no personalizados → banner de prueba en Biblioteca
+    # Ajustes: el anuncio no se puede desactivar ni hay forma de «desconfirmar» la edad
     page.goto(f"{BASE}/ajustes")
-    page.get_by_text("Mostrar anuncios no personalizados").click()
-    time.sleep(0.6)
+    expect(page.get_by_text("Edad indicada: 18 años o más.")).to_be_visible()
+    assert page.get_by_text("No mostrar anuncios").count() == 0
+    assert page.locator("#anuncios input").count() == 0
     shot(page, "12-ajustes")
     page.goto(f"{BASE}/biblioteca")
     expect(page.get_by_text("Anuncio de prueba", exact=True)).to_be_visible(timeout=10000)
@@ -136,6 +137,19 @@ with sync_playwright() as p:
     page.goto(f"{BASE}/libro/{bid}/leer")
     time.sleep(1.5)
     assert page.get_by_text("Publicidad", exact=True).count() == 0
+
+    # Un menor no ve anuncios (normas para menores) y no puede pasar a «sin edad»
+    page.context.clear_cookies()
+    page.goto(BASE); page.wait_for_url("**/acceso")
+    page.get_by_label("Correo electrónico").fill(f"menor-{uuid.uuid4().hex[:8]}@prueba.test")
+    page.get_by_label("Contraseña").fill("contraseña-segura")
+    page.get_by_role("button", name="Crear cuenta gratis").click()
+    assert page.url.endswith("/acceso"), "sin indicar la edad no se crea la cuenta"
+    page.get_by_label("Menos de 18 años").check()
+    page.get_by_role("button", name="Crear cuenta gratis").click()
+    page.wait_for_url("**/biblioteca")
+    time.sleep(1.5)
+    assert page.get_by_text("Anuncio de prueba", exact=True).count() == 0, "un menor no debe ver anuncios"
 
     print("OK", email)
     assert not errors, f"errores de consola: {errors[:5]}"

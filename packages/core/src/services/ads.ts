@@ -4,7 +4,6 @@ import { AppError } from "../errors";
 import { recordMetric } from "../metrics";
 import type { Ctx } from "./context";
 
-export type AdPrivacy = "unknown" | "non_personalized" | "declined";
 export type Audience = "unknown" | "adult" | "minor";
 
 export interface AdDecision {
@@ -13,36 +12,40 @@ export interface AdDecision {
   mode: "off" | "mock";
   /** Siempre no personalizado: no se personaliza por actividad de lectura. */
   personalization: "none";
-  reason: "ads_off" | "needs_choice" | "declined" | "minor_or_unknown_audience" | "ok";
-  privacy: AdPrivacy;
+  /** needs_age: la cuenta aún no indicó su edad; minor: menor de 18, sin anuncios por política. */
+  reason: "ads_off" | "needs_age" | "minor" | "ok";
   audience: Audience;
   placement: "library_banner";
 }
 
 /**
- * Decide si se puede pedir un anuncio. Si no hay una modalidad permitida, no se solicita.
+ * Decide si se pide el anuncio. El anuncio sostiene el servicio gratuito y no se puede apagar
+ * (decisión del dueño, 17-12-2026); siempre es no personalizado. Solo no se pide con publicidad
+ * desactivada en el servidor o para menores o edad sin confirmar (políticas de anuncios para menores).
  * No se pasa a la red publicitaria ningún dato de la cuenta ni del contenido.
  */
 export async function adDecision(ctx: Ctx, accountId: string): Promise<AdDecision> {
   const cfg = getConfig();
-  const acc = await one<{ ad_privacy: AdPrivacy; audience: Audience }>(ctx.db, "select ad_privacy, audience from accounts where id = $1", [accountId]);
+  const acc = await one<{ audience: Audience }>(ctx.db, "select audience from accounts where id = $1", [accountId]);
   if (!acc) throw new AppError("unauthorized", "Sesión no válida");
-  const base = { mode: cfg.ADS_MODE, personalization: "none" as const, privacy: acc.ad_privacy, audience: acc.audience, placement: "library_banner" as const };
+  const base = { mode: cfg.ADS_MODE, personalization: "none" as const, audience: acc.audience, placement: "library_banner" as const };
   if (cfg.ADS_MODE === "off") return { ...base, request: false, reason: "ads_off" };
-  // Sin revisión específica de audiencia no se muestran anuncios a menores ni a audiencia desconocida.
-  if (acc.audience !== "adult") return { ...base, request: false, reason: "minor_or_unknown_audience" };
-  if (acc.ad_privacy === "unknown") return { ...base, request: false, reason: "needs_choice" };
-  if (acc.ad_privacy === "declined") return { ...base, request: false, reason: "declined" };
+  if (acc.audience === "unknown") return { ...base, request: false, reason: "needs_age" };
+  if (acc.audience === "minor") return { ...base, request: false, reason: "minor" };
   return { ...base, request: true, reason: "ok" };
 }
 
-export async function setAdPreferences(ctx: Ctx, accountId: string, input: { privacy?: AdPrivacy; audience?: Audience }): Promise<void> {
-  if (input.privacy && !["non_personalized", "declined", "unknown"].includes(input.privacy)) throw new AppError("invalid_input", "Opción no válida");
-  if (input.audience && !["adult", "minor", "unknown"].includes(input.audience)) throw new AppError("invalid_input", "Opción no válida");
-  await ctx.db.query(
-    "update accounts set ad_privacy = coalesce($2, ad_privacy), audience = coalesce($3, audience) where id = $1",
-    [accountId, input.privacy ?? null, input.audience ?? null],
-  );
+/**
+ * Guarda la edad declarada. Es un dato, no una preferencia: una vez confirmados los 18 años no se
+ * puede volver atrás desde la app (sí pasar de menor a adulto).
+ */
+export async function setAudience(ctx: Ctx, accountId: string, audience: unknown): Promise<Audience> {
+  if (audience !== "adult" && audience !== "minor") throw new AppError("invalid_input", "Indica si tienes 18 años o más.");
+  const acc = await one<{ audience: Audience }>(ctx.db, "select audience from accounts where id = $1", [accountId]);
+  if (!acc) throw new AppError("unauthorized", "Sesión no válida");
+  if (acc.audience === "adult" && audience !== "adult") throw new AppError("invalid_input", "La edad confirmada no se puede cambiar desde la app.");
+  await ctx.db.query("update accounts set audience = $2 where id = $1", [accountId, audience]);
+  return audience;
 }
 
 /** Eventos del banner (carga, demora, sin inventario, error). Solo estado y milisegundos. */

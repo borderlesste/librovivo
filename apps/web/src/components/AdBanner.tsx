@@ -66,10 +66,10 @@ export function AdBanner({ onShown }: { onShown?: () => void }) {
     };
   }, [decision, onShown]);
 
-  if (decision && !decision.request && decision.reason === "needs_choice") {
+  if (decision && !decision.request && decision.reason === "needs_age") {
     return (
       <p className="small muted" style={{ margin: "18px 0 0" }}>
-        {t("ads.settings")}: <Link href="/ajustes#anuncios">elige tu preferencia</Link>.
+        <Link href="/ajustes#anuncios">{t("ads.needsAge")}</Link>
       </p>
     );
   }

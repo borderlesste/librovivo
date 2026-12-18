@@ -7,7 +7,7 @@ import { getCover, getLibrary } from "../src/services/library";
 import { confirmRead, getBookDetail, getChapterContent, locatePassage, saveResume } from "../src/services/reading";
 import { requestTranslation, getTranslation } from "../src/services/translation";
 import { transcribeQuestion } from "../src/services/voice";
-import { adDecision, setAdPreferences } from "../src/services/ads";
+import { adDecision, setAudience } from "../src/services/ads";
 import { drainJobs } from "../src/jobs/run";
 import { quotaSummary, reserveQuota } from "../src/quota/quota";
 import { setConfigForTests } from "../src/config";
@@ -214,18 +214,23 @@ describe("Publicidad (decisión de servidor)", () => {
   it("no se solicitan anuncios sin decisión de privacidad, para menores o audiencia desconocida, ni si se rechaza", async () => {
     const ctx = makeCtx();
     const acc = await newAccount(ctx);
-    expect((await adDecision(ctx, acc.id)).reason).toBe("minor_or_unknown_audience");
-    await setAdPreferences(ctx, acc.id, { audience: "adult" });
-    expect((await adDecision(ctx, acc.id)).reason).toBe("needs_choice");
-    await setAdPreferences(ctx, acc.id, { privacy: "declined" });
-    expect((await adDecision(ctx, acc.id)).request).toBe(false);
-    await setAdPreferences(ctx, acc.id, { privacy: "non_personalized" });
+    // Edad sin indicar: no se pide anuncio y se invita a indicarla.
+    expect((await adDecision(ctx, acc.id)).reason).toBe("needs_age");
+    // Menor: nunca se pide (políticas de anuncios para menores).
+    await setAudience(ctx, acc.id, "minor");
+    expect((await adDecision(ctx, acc.id))).toMatchObject({ request: false, reason: "minor" });
+    // Adulto: siempre se pide, no personalizado; no hay opción para apagarlo.
+    await setAudience(ctx, acc.id, "adult");
     const d = await adDecision(ctx, acc.id);
-    expect(d).toMatchObject({ request: true, personalization: "none", mode: "mock", placement: "library_banner" });
-    await setAdPreferences(ctx, acc.id, { audience: "minor" });
-    expect((await adDecision(ctx, acc.id)).request).toBe(false);
+    expect(d).toMatchObject({ request: true, reason: "ok", personalization: "none", mode: "mock", placement: "library_banner" });
+    // La edad confirmada no se puede revertir para dejar de ver anuncios.
+    await expect(setAudience(ctx, acc.id, "minor")).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(setAudience(ctx, acc.id, "unknown")).rejects.toMatchObject({ code: "invalid_input" });
+    expect((await adDecision(ctx, acc.id)).request).toBe(true);
+    // La antigua opción «no mostrar anuncios» ya no tiene efecto (la migración 0004 la anula).
+    await ctx.db.query("update accounts set ad_privacy = 'declined' where id = $1", [acc.id]).catch(() => undefined);
+    expect((await adDecision(ctx, acc.id)).request).toBe(true);
     setConfigForTests({ ADS_MODE: "off" });
-    await setAdPreferences(ctx, acc.id, { audience: "adult" });
     expect((await adDecision(ctx, acc.id)).reason).toBe("ads_off");
   });
 });

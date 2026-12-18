@@ -27,7 +27,6 @@ export interface Account {
   id: string;
   email: string;
   ui_locale: string;
-  ad_privacy: "unknown" | "non_personalized" | "declined";
   audience: "unknown" | "adult" | "minor";
 }
 
@@ -45,7 +44,7 @@ export async function register(q: Queryable, emailIn: string, password: string):
   const hash = await hashPassword(password);
   const row = await one<Account>(
     q,
-    "insert into accounts(email, password_hash) values ($1, $2) on conflict (email) do nothing returning id, email, ui_locale, ad_privacy, audience",
+    "insert into accounts(email, password_hash) values ($1, $2) on conflict (email) do nothing returning id, email, ui_locale, audience",
     [email, hash],
   );
   if (!row) throw new AppError("conflict", "Ya existe una cuenta con ese correo.");
@@ -74,7 +73,7 @@ export async function accountFromSession(q: Queryable, token: string | undefined
   if (!token || token.length > 100) return null;
   const row = await one<Account>(
     q,
-    `select a.id, a.email, a.ui_locale, a.ad_privacy, a.audience from sessions s join accounts a on a.id = s.account_id
+    `select a.id, a.email, a.ui_locale, a.audience from sessions s join accounts a on a.id = s.account_id
       where s.token_hash = $1 and s.expires_at > now()`,
     [sha256(token)],
   );

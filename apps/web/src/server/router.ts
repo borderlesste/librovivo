@@ -77,8 +77,11 @@ async function setSessionCookie(token: string, expires: Date) {
 onPublic("POST", "/auth/register", async (req) => {
   const b = await body(req);
   const db = getDb();
+  // La edad es obligatoria al registrarse (normas de anuncios para menores).
+  const age = b.age ?? (b.adult === true ? "adult" : undefined);
+  if (age !== "adult" && age !== "minor") throw new AppError("invalid_input", "Indica si tienes 18 años o más.");
   const acc = await auth.register(db, b.email, b.password);
-  if (b.adult === true) await ads.setAdPreferences(ctx(), acc.id, { audience: "adult" });
+  await ads.setAudience(ctx(), acc.id, age);
   const { token, expiresAt } = await auth.createSession(db, acc.id);
   await setSessionCookie(token, expiresAt);
   return json({ account: { id: acc.id, email: acc.email } }, 201);
@@ -97,7 +100,7 @@ onPublic("POST", "/auth/logout", async () => {
   return json({ ok: true });
 });
 
-on("GET", "/auth/me", async (_req, _p, acc) => json({ account: { id: acc.id, email: acc.email, uiLocale: acc.ui_locale, adPrivacy: acc.ad_privacy, audience: acc.audience } }));
+on("GET", "/auth/me", async (_req, _p, acc) => json({ account: { id: acc.id, email: acc.email, uiLocale: acc.ui_locale, audience: acc.audience } }));
 
 // ── Biblioteca y categorías ───────────────────────────────────────────────
 on("GET", "/library", async (_req, _p, acc) => json(await library.getLibrary(ctx(), acc.id)));
@@ -281,9 +284,9 @@ on("DELETE", "/ai/consent", async (_req, _p, acc) => json(await consent.revokeAi
 
 // ── Publicidad de prueba ──────────────────────────────────────────────────
 on("GET", "/ads/decision", async (_req, _p, acc) => json(await ads.adDecision(ctx(), acc.id)));
-on("PUT", "/ads/preferences", async (req, _p, acc) => {
+on("PUT", "/account/age", async (req, _p, acc) => {
   const b = await body(req);
-  await ads.setAdPreferences(ctx(), acc.id, { privacy: b.privacy, audience: b.audience });
+  await ads.setAudience(ctx(), acc.id, b.audience);
   return json({ ok: true });
 });
 on("POST", "/ads/event", async (req) => {

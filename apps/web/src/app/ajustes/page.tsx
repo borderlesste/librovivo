@@ -7,7 +7,7 @@ import { Header, Notice } from "@/components/ui";
 import { AiConsentCard } from "@/components/AiConsentCard";
 
 interface Me {
-  account: { email: string; adPrivacy: "unknown" | "non_personalized" | "declined"; audience: "unknown" | "adult" | "minor" };
+  account: { email: string; audience: "unknown" | "adult" | "minor" };
 }
 
 const RESOURCES: Resource[] = ["imports", "questions", "voice_questions", "translation_words", "activities"];
@@ -174,38 +174,44 @@ export default function SettingsPage() {
         <section id="anuncios" className="card stack" aria-labelledby="ads-title">
           <h2 id="ads-title">{t("settings.ads")}</h2>
           <p style={{ margin: 0 }}>{t("settings.adsBody")}</p>
+          <p className="small" style={{ margin: 0 }}>
+            {t("settings.adsNever")}
+          </p>
+          {me?.account.audience === "adult" ? (
+            <p className="small muted" style={{ margin: 0 }}>
+              {t("settings.ageAdult")}
+            </p>
+          ) : me?.account.audience === "minor" ? (
+            <div className="stack" style={{ gap: 8 }}>
+              <p className="small muted" style={{ margin: 0 }}>
+                {t("settings.ageMinor")}
+              </p>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  if (window.confirm(t("settings.ageConfirm"))) void run(() => api("/account/age", { method: "PUT", body: { audience: "adult" } }));
+                }}
+              >
+                {t("settings.ageNowAdult")}
+              </button>
+            </div>
+          ) : me ? (
+            <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
+              <legend style={{ fontWeight: 600, marginBottom: 6 }}>{t("auth.age")}</legend>
+              <div className="row">
+                <button className="btn btn-sm" onClick={() => void run(() => api("/account/age", { method: "PUT", body: { audience: "adult" } }))}>
+                  {t("auth.ageAdult")}
+                </button>
+                <button className="btn btn-sm" onClick={() => void run(() => api("/account/age", { method: "PUT", body: { audience: "minor" } }))}>
+                  {t("auth.ageMinor")}
+                </button>
+              </div>
+              <span className="small muted">{t("auth.ageHint")}</span>
+            </fieldset>
+          ) : null}
           <p className="small muted" style={{ margin: 0 }}>
             Versión de prueba: el banner es simulado y no se conecta a ninguna red publicitaria.
           </p>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={me?.account.audience === "adult"}
-              onChange={(e) => void run(() => api("/ads/preferences", { method: "PUT", body: { audience: e.target.checked ? "adult" : "unknown" } }))}
-            />
-            <span>{t("settings.adult")}</span>
-          </label>
-          <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack" disabled={me?.account.audience !== "adult"}>
-            <legend className="small muted">Preferencia</legend>
-            <label className="checkbox">
-              <input
-                type="radio"
-                name="adpriv"
-                checked={me?.account.adPrivacy === "non_personalized"}
-                onChange={() => void run(() => api("/ads/preferences", { method: "PUT", body: { privacy: "non_personalized" } }))}
-              />
-              <span>{t("settings.adsNP")}</span>
-            </label>
-            <label className="checkbox">
-              <input
-                type="radio"
-                name="adpriv"
-                checked={me?.account.adPrivacy === "declined"}
-                onChange={() => void run(() => api("/ads/preferences", { method: "PUT", body: { privacy: "declined" } }))}
-              />
-              <span>{t("settings.adsNo")}</span>
-            </label>
-          </fieldset>
         </section>
       </main>
     </>
