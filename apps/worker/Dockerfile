@@ -1,6 +1,8 @@
 # Trabajador de Libro Vivo para Vercel Daemons (contexto de compilación: raíz del repositorio).
 FROM node:22-slim
 ENV CI=true
+# Certificados del sistema (Vercel apunta a /etc/ssl/certs; la imagen slim no los trae).
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 WORKDIR /app
 
