@@ -1,6 +1,6 @@
 # Libro Vivo — MVP web (v1.3, gratis con anuncios de prueba)
 
-App web móvil que convierte cada EPUB compatible que sube el usuario en una experiencia **privada** de lectura, conversación con citas, traducción por capítulo y práctica. Es gratis para el usuario; la publicidad es **simulada** (anuncios de prueba) y no hay cobros.
+App web móvil que convierte cada EPUB sin DRM o PDF con texto seleccionable que sube el usuario en una experiencia **privada** de lectura, conversación con citas, traducción por capítulo y práctica. Es gratis para el usuario; la publicidad es **simulada** (anuncios de prueba) y no hay cobros.
 
 > Estado: desarrollo local. **Nada está publicado ni desplegado**, no se crearon cuentas externas y no se usan credenciales de producción. Ver [docs/INFORME.md](docs/INFORME.md).
 
@@ -71,7 +71,7 @@ FreeAI (en tu equipo, con tu token en `.env`): `pnpm freeai:probar` y `pnpm free
 ## Seguridad y privacidad (resumen)
 
 - Toda lectura/escritura verifica titularidad en el servidor; un recurso ajeno responde 404.
-- Archivos en almacenamiento privado; la portada se sirve solo al dueño. El HTML del EPUB se convierte en texto plano: no se ejecutan scripts ni se cargan recursos remotos; la política CSP bloquea orígenes externos.
+- Archivos en almacenamiento privado; la portada se sirve solo al dueño. El HTML del EPUB se convierte en texto plano: no se ejecutan scripts ni se cargan recursos remotos; la política CSP bloquea orígenes externos. De un PDF solo se extrae el texto (pdf.js sin `eval`, en el trabajador); los escaneos y los PDF protegidos se rechazan.
 - Mutaciones protegidas con cabecera propia + comprobación de origen (CSRF) y cookie de sesión `HttpOnly`/`SameSite=Lax` (`Secure` cuando `APP_BASE_URL` es https). Contraseñas con scrypt.
 - «Sin spoilers» filtra **antes** de generar; las citas se verifican en servidor contra los pasajes autorizados de esa consulta.
 - Métricas solo agregadas (códigos, latencias, conteos): nunca títulos, textos, preguntas, respuestas ni audio. El audio de voz se procesa en memoria y no se guarda.

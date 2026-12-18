@@ -9,7 +9,7 @@ export function PolicyEn({ contactLink, date }: PolicyProps) {
       <p className="muted">Effective {date}.</p>
 
       <p>
-        Nexovax Libro Vivo (“Libro Vivo”, “the app”) is a free, ad-supported service for reading, translating and talking with your own EPUB books, available on the web and as
+        Nexovax Libro Vivo (“Libro Vivo”, “the app”) is a free, ad-supported service for reading, translating and talking with your own EPUB or PDF books, available on the web and as
         an Android app. It is provided by <strong>Nexovax LLC</strong> (“we”), the controller of your data. This policy explains what data we process, why, who we share it
         with, how long we keep it and how to exercise your rights, including deleting your account. For any privacy question, write to us at {contactLink}.
       </p>
@@ -42,7 +42,7 @@ export function PolicyEn({ contactLink, date }: PolicyProps) {
           18”) and the interface language.
         </li>
         <li>
-          <strong>Books:</strong> the EPUB files you import, their cover, metadata (title, author, subjects), the text extracted to read and search it, and the categories you
+          <strong>Books:</strong> the EPUB or PDF files you import, their cover, metadata (title, author, subjects), the text extracted to read and search it, and the categories you
           create.
         </li>
         <li>

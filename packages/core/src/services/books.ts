@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { getConfig, quotaLimits } from "../config";
 import { one, type Queryable } from "../db";
 import { parseEpub, type ParsedEpub } from "../epub/parse";
+import { isPdf, parsePdf } from "../pdf/parse";
 import { AppError } from "../errors";
 import { cancelJobs, completeJob, enqueue, failJob, requeue, type Job } from "../jobs/queue";
 import { matchCategoryFromSubjects } from "../library/grouping";
@@ -12,7 +13,18 @@ import { SAMPLES } from "../samples/definitions";
 import { ownedBook, isUuid, type BookRow, type Ctx } from "./context";
 
 /** Errores del archivo: definitivos, no se reintentan ni gastan cupo. */
-const FILE_ERRORS = new Set(["invalid_epub", "drm_protected", "no_text", "too_many_files", "too_much_text", "file_too_large"]);
+const FILE_ERRORS = new Set([
+  "invalid_epub",
+  "drm_protected",
+  "no_text",
+  "too_many_files",
+  "too_much_text",
+  "file_too_large",
+  "invalid_pdf",
+  "pdf_no_text",
+  "pdf_protected",
+  "too_many_pages",
+]);
 
 const IMPORT_MESSAGES: Record<string, string> = {
   invalid_epub: "El archivo no es un EPUB válido.",
@@ -21,6 +33,10 @@ const IMPORT_MESSAGES: Record<string, string> = {
   too_many_files: "El EPUB contiene demasiados archivos internos.",
   too_much_text: "El libro es demasiado largo para este piloto.",
   file_too_large: "El archivo supera el tamaño máximo permitido.",
+  invalid_pdf: "El archivo no es un PDF válido.",
+  pdf_no_text: "Este PDF no tiene texto seleccionable (parece escaneado). Solo se admiten PDF con texto, sin escaneos.",
+  pdf_protected: "Este PDF está protegido (contraseña o copia bloqueada) y no se puede importar.",
+  too_many_pages: "El PDF tiene demasiadas páginas para este piloto.",
   internal: "Hubo un problema técnico al preparar el libro.",
 };
 
@@ -43,6 +59,8 @@ export interface StartImportInput {
   categoryId?: string | null;
   /** Clave de idempotencia de la subida (generada por el cliente para reintentos). */
   uploadKey: string;
+  /** Nombre original del archivo: título de respaldo para PDF sin metadatos útiles. */
+  fileName?: string | null;
 }
 
 /** Valida en servidor, guarda en almacenamiento privado y encola. Reintentar con la misma clave no duplica. */
@@ -51,8 +69,10 @@ export async function startImport(ctx: Ctx, accountId: string, input: StartImpor
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(input.uploadKey ?? "")) throw new AppError("invalid_input", "Clave de subida no válida");
   const limits = importLimits();
   if (input.bytes.byteLength > limits.maxBytes) throw new AppError("file_too_large", IMPORT_MESSAGES.file_too_large!);
-  if (input.bytes.byteLength < 22 || input.bytes[0] !== 0x50 || input.bytes[1] !== 0x4b) {
-    throw new AppError("invalid_epub", "El archivo no es un EPUB. Solo se aceptan archivos .epub sin DRM.");
+  const pdf = isPdf(input.bytes);
+  const zip = input.bytes.byteLength >= 22 && input.bytes[0] === 0x50 && input.bytes[1] === 0x4b;
+  if (!pdf && !zip) {
+    throw new AppError("invalid_epub", "Solo se aceptan EPUB sin DRM o PDF con texto seleccionable.");
   }
   const categoryId = await assertCategoryVisible(ctx.db, accountId, input.categoryId);
 
@@ -75,9 +95,10 @@ export async function startImport(ctx: Ctx, accountId: string, input: StartImpor
   });
 
   const reservation = await reserveQuota(ctx.db, accountId, "imports", 1, `import:${accountId}:${input.uploadKey}`, { now: ctx.now?.() });
-  const fileKey = `accounts/${accountId}/books/${bookId}/original.epub`;
+  const fileKey = `accounts/${accountId}/books/${bookId}/original.${pdf ? "pdf" : "epub"}`;
+  const fileName = (input.fileName ?? "").replace(/[\u0000-\u001f]/g, "").slice(0, 200) || undefined;
   try {
-    await ctx.storage.put(fileKey, input.bytes, "application/epub+zip");
+    await ctx.storage.put(fileKey, input.bytes, pdf ? "application/pdf" : "application/epub+zip");
     const sha = createHash("sha256").update(input.bytes).digest("hex");
     return await ctx.db.tx(async (q) => {
       const book = await one<BookRow>(
@@ -86,7 +107,7 @@ export async function startImport(ctx: Ctx, accountId: string, input: StartImpor
          values ($1, $2, 'preparing', $3, $4, $5, $6, $7, $8, now()) returning *`,
         [bookId, accountId, input.uploadKey, fileKey, sha, input.bytes.byteLength, categoryId, categoryId !== null],
       );
-      await enqueue(q, { kind: "import", accountId, bookId, key: `import:${bookId}`, payload: { reservationId: reservation.id } });
+      await enqueue(q, { kind: "import", accountId, bookId, key: `import:${bookId}`, payload: { reservationId: reservation.id, fileName } });
       return book!;
     });
   } catch (err) {
@@ -167,7 +188,7 @@ export async function processImportJob(ctx: Ctx, job: Job): Promise<void> {
   let parsed: ParsedEpub;
   try {
     const bytes = await ctx.storage.get(book.file_key!);
-    parsed = parseEpub(bytes, importLimits());
+    parsed = isPdf(bytes) ? await parsePdf(bytes, importLimits(), { fileName: job.payload?.fileName }) : parseEpub(bytes, importLimits());
   } catch (err: any) {
     const code: string = err instanceof AppError ? err.code : "internal";
     const definitive = FILE_ERRORS.has(code);
@@ -223,7 +244,7 @@ export async function retryImport(ctx: Ctx, accountId: string, bookId: string): 
   const book = await ownedBook(ctx.db, accountId, bookId);
   if (book.status !== "failed") return book;
   if (book.error_code && FILE_ERRORS.has(book.error_code)) {
-    throw new AppError("invalid_input", "Este archivo no se puede importar. Sube otro EPUB sin DRM.");
+    throw new AppError("invalid_input", "Este archivo no se puede importar. Sube otro EPUB sin DRM o un PDF con texto.");
   }
   const reservation = book.is_sample ? undefined : await reserveQuota(ctx.db, accountId, "imports", 1, `import:${accountId}:${book.upload_key}`);
   return ctx.db.tx(async (q) => {
@@ -232,7 +253,11 @@ export async function retryImport(ctx: Ctx, accountId: string, bookId: string): 
       "update books set status = 'preparing', error_code = null, error_message = null, updated_at = now() where id = $1 returning *",
       [book.id],
     );
-    await q.query("update jobs set payload = $2 where idempotency_key = $1", [`import:${book.id}`, JSON.stringify({ reservationId: reservation?.id })]);
+    // Conserva el resto de la carga (p. ej. el nombre del archivo) y renueva la reserva de cupo.
+    await q.query("update jobs set payload = (payload - 'reservationId') || $2::jsonb where idempotency_key = $1", [
+      `import:${book.id}`,
+      JSON.stringify(reservation ? { reservationId: reservation.id } : {}),
+    ]);
     await requeue(q, `import:${book.id}`);
     return updated!;
   });

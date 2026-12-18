@@ -4,6 +4,7 @@ import { addSampleBook, startImport, retryImport, processImportJob } from "../sr
 import { createCategory, deleteCategory, getLibrary, renameCategory, setBookCategory } from "../src/services/library";
 import { confirmRead, getBookDetail, saveResume } from "../src/services/reading";
 import { drainJobs } from "../src/jobs/run";
+import { buildPdf, wrap } from "../src/pdf/build";
 import { claimJob } from "../src/jobs/queue";
 import { quotaSummary } from "../src/quota/quota";
 import { fictionEpub, importBook, key, makeCtx, manualEpub, newAccount, systemCategory } from "./helpers";
@@ -44,8 +45,8 @@ describe("Biblioteca e importación (aceptación)", () => {
     // Solo cuenta la importación lista.
     expect(lib.quota.items.imports.used).toBe(1);
     expect(lib.quota.items.imports.reserved).toBe(0);
-    // Un archivo que ni siquiera es ZIP se rechaza en servidor antes de subirlo.
-    await expect(startImport(ctx, acc.id, { bytes: new TextEncoder().encode("%PDF-1.7"), rightsConfirmed: true, uploadKey: key() })).rejects.toMatchObject({ code: "invalid_epub" });
+    // Un archivo que no es ZIP ni PDF se rechaza en servidor antes de subirlo.
+    await expect(startImport(ctx, acc.id, { bytes: new TextEncoder().encode("hola, soy texto plano"), rightsConfirmed: true, uploadKey: key() })).rejects.toMatchObject({ code: "invalid_epub" });
     // Sin confirmar permiso de uso no se sube.
     await expect(startImport(ctx, acc.id, { bytes: fictionEpub(), rightsConfirmed: false, uploadKey: key() })).rejects.toMatchObject({ code: "invalid_input" });
   });
@@ -146,5 +147,54 @@ describe("Biblioteca e importación (aceptación)", () => {
     const acc = await newAccount(ctx);
     for (let i = 0; i < 5; i++) await importBook(ctx, acc.id, fictionEpub(`Libro ${i}`));
     await expect(startImport(ctx, acc.id, { bytes: fictionEpub("Sexto"), rightsConfirmed: true, uploadKey: key() })).rejects.toMatchObject({ code: "active_books_limit" });
+  });
+});
+
+describe("importación de PDF con texto", () => {
+  const para =
+    "La guardiana subía cada tarde los ciento veinte escalones del faro y encendía la lámpara mientras el viento del norte golpeaba las ventanas. Desde arriba se veía toda la isla.";
+  const chapterPage = (title: string) => ({
+    header: "La isla de los faros",
+    pageNumber: true,
+    lines: [
+      { text: title, size: 18 },
+      ...wrap(para).map((text, i) => ({ text, gapBefore: i === 0 ? 12 : 0 })),
+      ...wrap(para).map((text, i) => ({ text, gapBefore: i === 0 ? 8 : 0 })),
+    ],
+  });
+
+  it("extrae capítulos y párrafos, usa el nombre del archivo como título y guarda el original como PDF", async () => {
+    const ctx = makeCtx();
+    const acc = await newAccount(ctx);
+    const bytes = buildPdf({ pages: [chapterPage("Capítulo 1"), chapterPage("Capítulo 2"), chapterPage("Capítulo 3")] });
+    const book = await startImport(ctx, acc.id, { bytes, rightsConfirmed: true, uploadKey: key(), fileName: "la_isla_de_los_faros.pdf" });
+    expect(book.file_key).toMatch(/original\.pdf$/);
+    await drainJobs(ctx, { force: true });
+    const lib = await getLibrary(ctx, acc.id);
+    const b = lib.books.find((x) => x.id === book.id)!;
+    expect(b.status).toBe("ready");
+    expect(b.title).toBe("la isla de los faros");
+    const detail = await getBookDetail(ctx, acc.id, book.id);
+    expect(detail.chapters.map((c) => c.title)).toEqual(["Capítulo 1", "Capítulo 2", "Capítulo 3"]);
+    expect(lib.quota.items.imports.used).toBe(1);
+  });
+
+  it("rechaza un PDF escaneado sin texto con un mensaje claro, sin cobrar cupo ni permitir reintento", async () => {
+    const ctx = makeCtx();
+    const acc = await newAccount(ctx);
+    const scanned = await startImport(ctx, acc.id, { bytes: buildPdf({ pages: [{ scanned: true }, { scanned: true }] }), rightsConfirmed: true, uploadKey: key() });
+    const broken = await startImport(ctx, acc.id, { bytes: new TextEncoder().encode("%PDF-1.7\nroto"), rightsConfirmed: true, uploadKey: key() });
+    await drainJobs(ctx, { force: true });
+    const lib = await getLibrary(ctx, acc.id);
+    const s = lib.books.find((x) => x.id === scanned.id)!;
+    expect(s.status).toBe("failed");
+    expect(s.errorCode).toBe("pdf_no_text");
+    expect(s.errorMessage).toMatch(/texto seleccionable/);
+    expect(s.retryable).toBe(false);
+    const r = lib.books.find((x) => x.id === broken.id)!;
+    expect(r.errorCode).toBe("invalid_pdf");
+    expect(lib.quota.items.imports.used).toBe(0);
+    expect(lib.quota.items.imports.reserved).toBe(0);
+    await expect(retryImport(ctx, acc.id, scanned.id)).rejects.toMatchObject({ code: "invalid_input" });
   });
 });

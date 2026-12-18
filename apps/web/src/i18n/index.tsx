@@ -35,10 +35,17 @@ export function useCategoryName() {
   );
 }
 
-/** Texto del servidor (solo en español) con alternativa traducida. */
+/** Texto del servidor (solo en español) con alternativa traducida. Con código de error, usa su traducción. */
 export function useServerText() {
   const locale = useContext(LocaleContext);
-  return useCallback((message: string | null | undefined, fallback: MessageKey) => serverText(locale, message, fallback), [locale]);
+  return useCallback(
+    (message: string | null | undefined, fallback: MessageKey, code?: string | null) => {
+      const key = code ? `err.${code}` : "";
+      if (locale !== "es" && key && hasMessage(key)) return translate(locale, key);
+      return serverText(locale, message, fallback);
+    },
+    [locale],
+  );
 }
 
 export { Rich } from "./Rich";

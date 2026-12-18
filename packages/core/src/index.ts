@@ -8,6 +8,8 @@ export * from "./reading/intervals";
 export * from "./library/grouping";
 export * from "./epub/parse";
 export * from "./epub/lang";
+export { isPdf, parsePdf, PDF_MAX_PAGES } from "./pdf/parse";
+export { buildPdf } from "./pdf/build";
 export * from "./i18n/locale";
 export * as ai from "./ai";
 export { resolveTextAi, setTextAiForTests } from "./ai";

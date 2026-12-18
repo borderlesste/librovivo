@@ -152,13 +152,14 @@ on("POST", "/books", async (req, _p, acc) => {
     throw new AppError("invalid_input", "Formulario no válido");
   });
   const file = form.get("file");
-  if (!(file instanceof File)) throw new AppError("invalid_input", "Selecciona un archivo .epub");
+  if (!(file instanceof File)) throw new AppError("invalid_input", "Selecciona un archivo .epub o .pdf");
   if (file.size > max) throw new AppError("file_too_large", "El archivo supera el tamaño máximo permitido.");
   const book = await books.startImport(ctx(), acc.id, {
     bytes: new Uint8Array(await file.arrayBuffer()),
     rightsConfirmed: form.get("rightsConfirmed") === "true",
     categoryId: (form.get("categoryId") as string) || null,
     uploadKey: String(form.get("uploadKey") ?? ""),
+    fileName: file.name,
   });
   return json({ id: book.id, status: book.status }, 201);
 });

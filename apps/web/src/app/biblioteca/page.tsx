@@ -252,7 +252,7 @@ export default function LibraryPage() {
                               ) : (
                                 <>
                                   <span className="badge danger">{t("lib.failed")}</span>
-                                  <span className="small muted">{st(b.errorMessage, "lib.importFailedGeneric")}</span>
+                                  <span className="small muted">{st(b.errorMessage, "lib.importFailedGeneric", b.errorCode)}</span>
                                   <span className="row">
                                     {b.retryable ? (
                                       <button className="btn btn-sm" disabled={busyId === b.id} onClick={() => retry(b)}>

@@ -10,7 +10,7 @@ export function PolicyFr({ contactLink, date }: PolicyProps) {
 
       <p>
         Nexovax Libro Vivo (« Libro Vivo », « l’application ») est un service gratuit financé par la publicité qui permet de lire, traduire et discuter avec vos propres livres
-        EPUB, disponible sur le web et en application Android. Il est proposé par <strong>Nexovax LLC</strong> (« nous »), responsable du traitement de vos données. Cette
+        EPUB ou PDF, disponible sur le web et en application Android. Il est proposé par <strong>Nexovax LLC</strong> (« nous »), responsable du traitement de vos données. Cette
         politique explique quelles données nous traitons, pourquoi, avec qui nous les partageons, combien de temps nous les conservons et comment exercer vos droits, y compris
         supprimer votre compte. Pour toute question relative à la confidentialité, écrivez-nous à {contactLink}.
       </p>
@@ -47,7 +47,7 @@ export function PolicyFr({ contactLink, date }: PolicyProps) {
           (« 18 ans ou plus » ou « moins de 18 ans ») et la langue de l’interface.
         </li>
         <li>
-          <strong>Livres :</strong> les fichiers EPUB que vous importez, leur couverture, leurs métadonnées (titre, auteur, sujets), le texte extrait pour les lire et y
+          <strong>Livres :</strong> les fichiers EPUB ou PDF que vous importez, leur couverture, leurs métadonnées (titre, auteur, sujets), le texte extrait pour les lire et y
           rechercher, et les catégories que vous créez.
         </li>
         <li>

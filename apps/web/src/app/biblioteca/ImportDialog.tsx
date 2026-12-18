@@ -77,7 +77,7 @@ export function ImportDialog({
           {t("import.file")}
           <input
             type="file"
-            accept=".epub,application/epub+zip"
+            accept=".epub,.pdf,application/epub+zip,application/pdf"
             required
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);

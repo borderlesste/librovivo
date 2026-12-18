@@ -31,6 +31,8 @@ export interface ParsedChapter {
 }
 
 export interface ParsedEpub {
+  /** Formato del archivo original. */
+  format?: "epub" | "pdf";
   title: string;
   author?: string;
   language?: string;
@@ -129,7 +131,7 @@ function extract(data: Uint8Array, names: Set<string>, limits: EpubLimits): Map<
   return map;
 }
 
-interface RawBlock {
+export interface RawBlock {
   kind: BlockKind;
   text: string;
 }
@@ -199,7 +201,7 @@ export function xhtmlToBlocks(html: string): RawBlock[] {
   return blocks;
 }
 
-function splitLong(text: string): string[] {
+export function splitLong(text: string): string[] {
   if (text.length <= MAX_PASSAGE_CHARS) return [text];
   const sentences = text.match(/[^.!?…]+[.!?…]+["»”’)]*\s*|[^.!?…]+$/g) ?? [text];
   const parts: string[] = [];
@@ -408,6 +410,7 @@ export function parseEpub(data: Uint8Array, limits: EpubLimits): ParsedEpub {
 
   const cover = coverItem && files.get(coverItem.href) ? { bytes: files.get(coverItem.href)!, mime: coverItem.type } : undefined;
   return {
+    format: "epub",
     title: title || "Sin título",
     author,
     language,
