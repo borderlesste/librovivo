@@ -10,6 +10,8 @@ export interface CategoryDto {
   id: string;
   name: string;
   own: boolean;
+  /** Clave de las categorías del sistema (ficcion, educacion…): el cliente muestra su nombre traducido. */
+  systemKey: string | null;
 }
 
 export interface LibraryDto {
@@ -21,13 +23,13 @@ export interface LibraryDto {
 
 export async function listCategories(q: Queryable, accountId: string): Promise<CategoryDto[]> {
   const rows = (
-    await q.query<{ id: string; name: string; account_id: string | null }>(
-      "select id, name, account_id from categories where account_id is null or account_id = $1",
+    await q.query<{ id: string; name: string; account_id: string | null; system_key: string | null }>(
+      "select id, name, account_id, system_key from categories where account_id is null or account_id = $1",
       [accountId],
     )
   ).rows;
   const collator = new Intl.Collator("es", { sensitivity: "base" });
-  return rows.map((r) => ({ id: r.id, name: r.name, own: r.account_id !== null })).sort((a, b) => collator.compare(a.name, b.name));
+  return rows.map((r) => ({ id: r.id, name: r.name, own: r.account_id !== null, systemKey: r.system_key })).sort((a, b) => collator.compare(a.name, b.name));
 }
 
 export async function getLibrary(ctx: Ctx, accountId: string): Promise<LibraryDto> {
@@ -93,7 +95,7 @@ export async function createCategory(ctx: Ctx, accountId: string, name: string):
     await q.query("select pg_advisory_xact_lock(hashtext($1))", [`cats:${accountId}`]);
     await assertNameFree(q, accountId, n);
     const row = await one<{ id: string; name: string }>(q, "insert into categories(account_id, name) values ($1, $2) returning id, name", [accountId, n]);
-    return { id: row!.id, name: row!.name, own: true };
+    return { id: row!.id, name: row!.name, own: true, systemKey: null };
   });
 }
 
@@ -110,7 +112,7 @@ export async function renameCategory(ctx: Ctx, accountId: string, categoryId: st
     await ownCategory(q, accountId, categoryId);
     await assertNameFree(q, accountId, n, categoryId);
     await q.query("update categories set name = $3 where id = $1 and account_id = $2", [categoryId, accountId, n]);
-    return { id: categoryId, name: n, own: true };
+    return { id: categoryId, name: n, own: true, systemKey: null };
   });
 }
 

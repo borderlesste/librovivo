@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import type { CategoryDto } from "@libro-vivo/core/client";
 import { api, ApiError, newKey } from "@/lib/api";
-import { useT } from "@/i18n";
+import { useCategoryName, useT } from "@/i18n";
 import { Notice, Sheet } from "@/components/ui";
 
 export function ImportDialog({
@@ -19,6 +19,7 @@ export function ImportDialog({
   onImported: () => void;
 }) {
   const t = useT();
+  const catName = useCategoryName();
   const [file, setFile] = useState<File | null>(null);
   const [category, setCategory] = useState("");
   const [newCat, setNewCat] = useState("");
@@ -91,7 +92,7 @@ export function ImportDialog({
             <option value="">{t("lib.uncategorized")}</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {catName(c)}
               </option>
             ))}
             <option value="__new__">{t("import.newCategory")}</option>

@@ -3,6 +3,7 @@ import {
   bestTranscript,
   DICTATION_MAX_CHARS,
   nativeSpeechEngine,
+  nativeVoiceLang,
   recognitionLang,
   startDictation,
   voiceInputMode,
@@ -224,6 +225,31 @@ describe("voz: síntesis", () => {
     expect(speak).toHaveBeenLastCalledWith({ text: "Hola", lang: "es", rate: 1, queueStrategy: 0 });
     await e.cancel();
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("Samsung TTS: idioma ISO 639-2 en lang se traduce y un idioma sin voz da NoVoiceError", async () => {
+    const e = nativeSpeechEngine({
+      speak: async (o) => {
+        if (o.lang === "pt-BR") throw new Error("This language is not supported.");
+      },
+      stop: async () => undefined,
+      getSupportedVoices: async () => ({
+        voices: [
+          { name: "inglês USA", lang: "eng-x-lvariant-f00", localService: true, voiceURI: "en-US-SMTf00" },
+          { name: "espanhol MEX", lang: "spa-default", localService: true, voiceURI: "es-MX-default" },
+          { name: "sin etiqueta", lang: "por-default", localService: true, voiceURI: "raro" },
+        ],
+      }),
+    });
+    expect((await e.voices()).map((v) => v.lang)).toEqual(["en-US", "es-MX", "pt"]);
+    await expect(e.speak("Olá", { lang: "pt-BR" })).rejects.toMatchObject({ name: "NoVoiceError" });
+    await expect(e.speak("Hola", { lang: "es-MX" })).resolves.toBeUndefined();
+  });
+
+  it("nativeVoiceLang: Google TTS y etiquetas con guion bajo", () => {
+    expect(nativeVoiceLang({ lang: "en-US", voiceURI: "en-us-x-sfg-local" })).toBe("en-US");
+    expect(nativeVoiceLang({ lang: "pt_BR", voiceURI: "" })).toBe("pt-BR");
+    expect(nativeVoiceLang({ lang: "fra-FRA", voiceURI: "x" })).toBe("fr");
   });
 
   it("sin voces instaladas el TextToSpeech nativo sigue funcionando", async () => {

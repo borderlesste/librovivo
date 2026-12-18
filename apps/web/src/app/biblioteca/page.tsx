@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { groupLibrary, type LibraryDto, type ProgressFilter } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
-import { formatDate, useLocale, useServerText, useT } from "@/i18n";
+import { formatDate, useCategoryName, useLocale, useServerText, useT } from "@/i18n";
 import { Cover, Header, Notice, ProgressBar } from "@/components/ui";
 import { AdBanner } from "@/components/AdBanner";
 import { ImportDialog } from "./ImportDialog";
@@ -15,6 +15,7 @@ export default function LibraryPage() {
   const t = useT();
   const locale = useLocale();
   const st = useServerText();
+  const catName = useCategoryName();
   const [data, setData] = useState<LibraryDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -100,7 +101,7 @@ export default function LibraryPage() {
           <div>
             <h1>{t("lib.title")}</h1>
             <p className="muted" style={{ margin: "4px 0 0" }}>
-              {t("lib.count", { n: data?.books.length ?? 0 })}
+              {t(data?.books.length === 1 ? "lib.countOne" : "lib.count", { n: data?.books.length ?? 0 })}
             </p>
           </div>
           <button className="btn btn-primary" onClick={() => setImportOpen(true)} disabled={!data || importsLeft <= 0 || activeFull}>
@@ -165,7 +166,7 @@ export default function LibraryPage() {
                   </option>
                   {data.categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {catName(c)}
                     </option>
                   ))}
                   <option value="none">{t("lib.uncategorized")}</option>
@@ -214,10 +215,12 @@ export default function LibraryPage() {
                 {t("lib.all")}
               </h2>
               {groups.length === 0 ? <p className="muted">{t("lib.noMatch")}</p> : null}
-              {groups.map((g) => (
-                <section key={g.categoryId ?? "none"} aria-label={`${g.name}: ${g.count}`}>
+              {groups.map((g) => {
+                const gName = g.categoryId ? catName(data.categories.find((c) => c.id === g.categoryId) ?? { name: g.name }) : catName(null);
+                return (
+                <section key={g.categoryId ?? "none"} aria-label={`${gName}: ${g.count}`}>
                   <div className="group-head">
-                    <h3>{g.name}</h3>
+                    <h3>{gName}</h3>
                     <span className="badge neutral">{g.count}</span>
                   </div>
                   <ul className="grid" style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -269,7 +272,8 @@ export default function LibraryPage() {
                     })}
                   </ul>
                 </section>
-              ))}
+                );
+              })}
             </section>
 
             {realBooks.length === 0 && (!hasSamples.has("La isla de los faros") || !hasSamples.has("Tu primer huerto")) ? (

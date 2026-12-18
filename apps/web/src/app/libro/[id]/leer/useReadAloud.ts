@@ -36,7 +36,7 @@ export function useReadAloud(opts: { onPassage: (index: number) => void; onEnd: 
   const [voices, setVoices] = useState<EngineVoice[]>([]);
   const [rate, setRateState] = useState(1);
   const [voiceURI, setVoiceURIState] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"no_voice" | "error" | null>(null);
   const st = useRef({ items: [] as ListenItem[], chunks: [] as string[][], pi: 0, ci: 0, token: 0, rate: 1, voiceURI: null as string | null });
   const cb = useRef(opts);
   cb.current = opts;
@@ -126,7 +126,8 @@ export function useReadAloud(opts: { onPassage: (index: number) => void; onEnd: 
     const voice = pickVoice(voiceList.current, item.lang, s.voiceURI);
     e.speak(chunk, { lang: voice?.lang ?? item.lang, rate: s.rate, voiceURI: voice?.voiceURI ?? null }).then(advance, (err: unknown) => {
       if (my !== s.token) return; // cancelado a propósito (pausa, salto o cambio de voz)
-      setError(err instanceof Error ? err.message : "error");
+      // Código, no el texto del motor (que llega en inglés): la página muestra un aviso traducido.
+      setError(err instanceof Error && err.name === "NoVoiceError" ? "no_voice" : "error");
       halt();
       setStatus("idle");
       setCurrentPid(null);

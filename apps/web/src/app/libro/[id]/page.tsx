@@ -4,12 +4,13 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { BookDetailDto, CategoryDto, LibraryDto } from "@libro-vivo/core/client";
 import { api, ApiError } from "@/lib/api";
-import { useT } from "@/i18n";
+import { useCategoryName, useT } from "@/i18n";
 import { Cover, Header, Notice, ProgressBar, Sheet } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 
 export default function BookPage() {
   const t = useT();
+  const catName = useCategoryName();
   const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const [book, setBook] = useState<BookDetailDto | null>(null);
@@ -124,7 +125,7 @@ export default function BookPage() {
               <option value="">{t("lib.uncategorized")}</option>
               {cats.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {catName(c)}
                 </option>
               ))}
               <option value="__new__">{t("import.newCategory")}</option>

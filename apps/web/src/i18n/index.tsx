@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext } from "react";
-import { formatDate, formatLongDate, serverText, translate, type Locale, type MessageKey } from "./messages";
+import { formatDate, formatLongDate, hasMessage, serverText, translate, type Locale, type MessageKey } from "./messages";
 
 export { formatDate, formatLongDate, translate, type Locale, type MessageKey };
 
@@ -17,6 +17,22 @@ export function useT() {
 
 export function useLocale() {
   return useContext(LocaleContext);
+}
+
+/**
+ * Nombre visible de una categoría: las del sistema (guardadas en español) se traducen por su clave;
+ * las propias se muestran como las escribió la persona; sin categoría, el texto traducido.
+ */
+export function useCategoryName() {
+  const locale = useContext(LocaleContext);
+  return useCallback(
+    (c: { name: string; systemKey?: string | null } | null | undefined) => {
+      if (!c) return translate(locale, "lib.uncategorized");
+      const key = c.systemKey ? `cat.${c.systemKey}` : "";
+      return key && hasMessage(key) ? translate(locale, key) : c.name;
+    },
+    [locale],
+  );
 }
 
 /** Texto del servidor (solo en español) con alternativa traducida. */

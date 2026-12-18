@@ -215,6 +215,32 @@ export interface TextToSpeechLike {
   getSupportedVoices(): Promise<{ voices: Array<{ name: string; lang: string; localService: boolean; voiceURI: string; default?: boolean }> }>;
 }
 
+const ISO3_TO_ISO1: Record<string, string> = {
+  eng: "en", spa: "es", por: "pt", fra: "fr", fre: "fr", deu: "de", ger: "de", ita: "it", nld: "nl", dut: "nl",
+  rus: "ru", jpn: "ja", kor: "ko", zho: "zh", chi: "zh", ara: "ar", hin: "hi", tur: "tr", pol: "pl", cat: "ca",
+};
+
+/**
+ * Idioma BCP 47 de una voz nativa. Algunos motores (Samsung TTS) dan «eng-x-lvariant-f00» o «spa-default»
+ * en lang y la etiqueta buena en voiceURI («en-US-SMTf00»): se prefiere voiceURI y se traduce el código ISO 639-2.
+ */
+export function nativeVoiceLang(v: { lang?: string; voiceURI?: string }): string {
+  const fromUri = /^([a-z]{2})[-_]([A-Za-z]{2})(?=$|[-_])/.exec(String(v.voiceURI ?? ""));
+  if (fromUri) return `${fromUri[1]}-${fromUri[2]!.toUpperCase()}`;
+  const raw = String(v.lang ?? "").replace(/_/g, "-");
+  const [base = "", region] = raw.split("-");
+  const iso1 = ISO3_TO_ISO1[base.toLowerCase()] ?? base.toLowerCase();
+  return region && /^[A-Za-z]{2}$/.test(region) ? `${iso1}-${region.toUpperCase()}` : iso1;
+}
+
+/** El motor nativo rechazó el idioma: no hay voz instalada para él. */
+export class NoVoiceError extends Error {
+  constructor(lang: string) {
+    super(`no_voice:${lang}`);
+    this.name = "NoVoiceError";
+  }
+}
+
 /** TextToSpeech nativo de Android. La voz se elige por su posición en getSupportedVoices (orden estable). */
 export function nativeSpeechEngine(tts: TextToSpeechLike): SpeechEngine {
   let cache: EngineVoice[] | null = null;
@@ -222,7 +248,7 @@ export function nativeSpeechEngine(tts: TextToSpeechLike): SpeechEngine {
     if (!cache) {
       try {
         const { voices } = await tts.getSupportedVoices();
-        cache = (voices ?? []).map((v) => ({ name: v.name, lang: v.lang, localService: !!v.localService, voiceURI: v.voiceURI, default: !!v.default }));
+        cache = (voices ?? []).map((v) => ({ name: v.name, lang: nativeVoiceLang(v), localService: !!v.localService, voiceURI: v.voiceURI, default: !!v.default }));
       } catch {
         cache = [];
       }
@@ -235,13 +261,18 @@ export function nativeSpeechEngine(tts: TextToSpeechLike): SpeechEngine {
     async speak(text, o) {
       const list = await load();
       const idx = o.voiceURI ? list.findIndex((v) => v.voiceURI === o.voiceURI) : -1;
-      await tts.speak({
-        text,
-        lang: o.lang,
-        rate: o.rate ?? 1,
-        ...(idx >= 0 ? { voice: idx } : {}),
-        queueStrategy: 0, // Flush: reemplaza lo que estuviera sonando
-      });
+      try {
+        await tts.speak({
+          text,
+          lang: o.lang,
+          rate: o.rate ?? 1,
+          ...(idx >= 0 ? { voice: idx } : {}),
+          queueStrategy: 0, // Flush: reemplaza lo que estuviera sonando
+        });
+      } catch (err: any) {
+        if (/language is not supported|not supported/i.test(String(err?.message ?? err ?? ""))) throw new NoVoiceError(o.lang);
+        throw err;
+      }
     },
     async cancel() {
       await tts.stop().catch(() => undefined);

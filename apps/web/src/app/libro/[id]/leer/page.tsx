@@ -142,12 +142,23 @@ function Reader() {
   const stopListening = listen.stop;
 
   useEffect(() => setFontStep(readFontStep()), []);
+  // Los avisos bajo la página (error de voz, falta de voz) restan su altura: así no empujan los botones
+  // de abajo detrás de la barra fija de páginas.
+  const noticeRef = useRef<HTMLDivElement | null>(null);
+  const [noticeH, setNoticeH] = useState(0);
   useEffect(() => {
-    const update = () => setPageHeight(Math.max(220, Math.min(900, window.innerHeight - 365)));
+    const el = noticeRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setNoticeH(el.offsetHeight ? el.offsetHeight + 10 : 0));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  useEffect(() => {
+    const update = () => setPageHeight(Math.max(160, Math.min(900, window.innerHeight - 365 - noticeH)));
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
-  }, []);
+  }, [noticeH]);
 
   const loadChapter = useCallback(
     async (idx: number, lang: string | null, targetAnchor: string | null) => {
@@ -433,7 +444,7 @@ function Reader() {
                 className="icon-btn"
                 onClick={listening ? listen.stop : startListening}
                 aria-label={listening ? t("listen.stop") : t("listen.start")}
-                aria-pressed={listening}
+                data-active={listening}
                 title={listening ? t("listen.stop") : t("listen.start")}
               >
                 <Icon name="listen" size={22} />
@@ -570,10 +581,16 @@ function Reader() {
           </div>
         ) : (
           <>
-            {listen.error ? <Notice kind="error">{t("listen.error", { e: listen.error })}</Notice> : null}
-            {listening && listen.voices.length > 0 && langVoices.length === 0 ? (
-              <Notice>{t("listen.noVoice", { lang: LANG_NAMES[listenLang] ?? listenLang })}</Notice>
-            ) : null}
+            <div ref={noticeRef} className="stack" style={{ gap: 8 }}>
+              {listen.error === "no_voice" ? (
+                <Notice kind="error">{t("listen.noVoiceStop", { lang: LANG_NAMES[listenLang] ?? listenLang })}</Notice>
+              ) : listen.error ? (
+                <Notice kind="error">{t("listen.error")}</Notice>
+              ) : null}
+              {listening && listen.voices.length > 0 && langVoices.length === 0 ? (
+                <Notice>{t("listen.noVoice", { lang: LANG_NAMES[listenLang] ?? listenLang })}</Notice>
+              ) : null}
+            </div>
             {listening && !endPanel ? (
               <div className="listen-bar" role="group" aria-label={t("listen.reading")}>
                 {listen.status === "playing" ? (
