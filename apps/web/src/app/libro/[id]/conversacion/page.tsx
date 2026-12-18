@@ -13,6 +13,7 @@ import {
   type MessageDto,
   type SpeechEngine,
   type VoiceInputMode,
+  LANG_NAMES,
 } from "@libro-vivo/core/client";
 import { api, ApiError, newKey } from "@/lib/api";
 import { canRecordInBrowser, loadSpeechRecognition, nativeDictationAvailable, speechEngine } from "@/lib/voice";
@@ -24,17 +25,32 @@ import { ReportAiButton } from "@/components/ReportAiButton";
 
 const MAX_SECONDS = DICTATION_MAX_SECONDS;
 
-function Message({ m, bookId, t, sim, engine }: { m: MessageDto; bookId: string; t: ReturnType<typeof useT>; sim: boolean; engine: SpeechEngine | null }) {
+function Message({
+  m,
+  bookId,
+  t,
+  sim,
+  engine,
+  onSpeakError,
+}: {
+  m: MessageDto;
+  bookId: string;
+  t: ReturnType<typeof useT>;
+  sim: boolean;
+  engine: SpeechEngine | null;
+  onSpeakError: (err: unknown, lang: string) => void;
+}) {
   const [speaking, setSpeaking] = useState(false);
   const canSpeak = !!engine;
   function speak() {
     if (!engine) return;
     // Síntesis genérica del dispositivo (TextToSpeech de Android o la del navegador); no se imita ninguna voz.
     setSpeaking(true);
+    const lang = m.lang || "es";
     void engine
       .cancel()
-      .then(() => engine.speak(m.content, { lang: m.lang || "es" }))
-      .catch(() => undefined)
+      .then(() => engine.speak(m.content, { lang }))
+      .catch((err) => onSpeakError(err, lang))
       .finally(() => setSpeaking(false));
   }
   function stopSpeaking() {
@@ -195,7 +211,7 @@ function Conversation() {
     setSeconds(0);
     startedAt.current = Date.now();
     try {
-      const plugin = await loadSpeechRecognition();
+      const { plugin } = await loadSpeechRecognition();
       dictation.current = await startDictation(
         plugin,
         { lang: locale, maxSeconds: MAX_SECONDS },
@@ -222,8 +238,18 @@ function Conversation() {
 
   function stopVoice() {
     if (dictation.current) dictation.current.stop();
-    else recorder.current?.stop();
+    else if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop();
+    // Si el dictado aún no había arrancado, el botón de parar nunca debe quedarse sin efecto.
+    else setRecording(false);
   }
+
+  const speakError = useCallback(
+    (err: unknown, lang: string) =>
+      setVoiceNote(
+        err instanceof Error && err.name === "NoVoiceError" ? t("listen.noVoiceStop", { lang: LANG_NAMES[lang] ?? lang }) : t("listen.error"),
+      ),
+    [t],
+  );
 
   // Navegador con transcripción en el servidor: graba (solo al pulsar; máx. 30 s) y el servidor transcribe.
   async function startRecording() {
@@ -276,7 +302,13 @@ function Conversation() {
     const id = setInterval(() => {
       const s = Math.floor((Date.now() - startedAt.current) / 1000);
       setSeconds(s);
-      if (s >= MAX_SECONDS && !dictation.current) recorder.current?.stop();
+      if (s > MAX_SECONDS + 2) {
+        // Límite duro: pase lo que pase con el motor de voz, la escucha termina.
+        dictation.current?.cancel();
+        dictation.current = null;
+        if (recorder.current?.state === "recording") recorder.current.stop();
+        setRecording(false);
+      } else if (s >= MAX_SECONDS && !dictation.current && recorder.current?.state === "recording") recorder.current.stop();
     }, 250);
     return () => clearInterval(id);
   }, [recording]);
@@ -338,7 +370,7 @@ function Conversation() {
 
         <div className="chat" aria-live="polite">
           {visible.map((m) => (
-            <Message key={m.id} m={m} bookId={id} t={t} sim={conv.ai.simulated} engine={engine} />
+            <Message key={m.id} m={m} bookId={id} t={t} sim={conv.ai.simulated} engine={engine} onSpeakError={speakError} />
           ))}
           {busy ? <div className="bubble assistant abstained">{t("chat.thinking")}</div> : null}
           <div ref={endRef} />

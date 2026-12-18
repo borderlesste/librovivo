@@ -22,9 +22,12 @@ export function nativeDictationAvailable(): boolean {
   return nativePlugin("SpeechRecognition");
 }
 
-export async function loadSpeechRecognition(): Promise<SpeechRecognitionLike> {
+// El plugin va dentro de un objeto: un plugin de Capacitor devuelto tal cual desde una función async
+// se trata como «thenable» (se llama a SpeechRecognition.then(), que no existe en Android) y la promesa
+// no se resuelve nunca: el micrófono se quedaba en rojo sin poder pararlo.
+export async function loadSpeechRecognition(): Promise<{ plugin: SpeechRecognitionLike }> {
   const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
-  return SpeechRecognition as unknown as SpeechRecognitionLike;
+  return { plugin: SpeechRecognition as unknown as SpeechRecognitionLike };
 }
 
 /** El navegador puede grabar audio (para la transcripción en el servidor). */
