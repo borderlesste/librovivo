@@ -18,6 +18,12 @@ describe("Configuración tolerante a líneas vacías", () => {
     expect(c.AI_TEXT_PROVIDER).toBe("freeai");
     expect(() => loadConfig({ ADS_MODE: "real" })).toThrow(/ADS_MODE/);
   });
+
+  it("LV_STORAGE_DRIVER sustituye a STORAGE_DRIVER (Vercel Daemons)", () => {
+    expect(loadConfig({ LV_STORAGE_DRIVER: "s3" }).STORAGE_DRIVER).toBe("s3");
+    expect(loadConfig({ STORAGE_DRIVER: "local", LV_STORAGE_DRIVER: "s3" }).STORAGE_DRIVER).toBe("s3");
+    expect(loadConfig({ STORAGE_DRIVER: "s3", LV_STORAGE_DRIVER: "" }).STORAGE_DRIVER).toBe("s3");
+  });
 });
 
 describe("Conexión a Postgres en Supabase", () => {

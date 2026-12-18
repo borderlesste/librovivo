@@ -145,6 +145,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   // Una línea vacía en .env (VAR=) significa «usar el valor por defecto», no un valor inválido.
   const clean: Record<string, string | undefined> = {};
   for (const [k, v] of Object.entries(env)) clean[k] = typeof v === "string" && v.trim() === "" ? undefined : typeof v === "string" ? v.trim() : v;
+  // LV_STORAGE_DRIVER tiene prioridad: en Vercel, STORAGE_DRIVER también lo lee buildah al compilar
+  // la imagen del trabajador (Daemons) y «s3» le rompe la compilación.
+  if (clean.LV_STORAGE_DRIVER) clean.STORAGE_DRIVER = clean.LV_STORAGE_DRIVER;
   const parsed = schema.safeParse(clean);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
